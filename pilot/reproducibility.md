@@ -29,3 +29,16 @@ change, must score 0). The two failing tasks are listed in `excluded.md` and are
 | `django__django-11276` | 1, 1 | 0, 0 | 96 | yes |
 
 Reproducible: 20 of 22 tasks checked. Grading time over 68 trials: median 41 s, P90 84 s.
+
+## Fresh set (stage 3), 2026-11-27
+
+`configs/nop-fresh.yaml` (`jobs/pilot/nop-fresh/2026-11-27__16-53-27`) and `configs/oracle-fresh.yaml`
+(`jobs/pilot/oracle-fresh/2026-11-27__17-55-08`), at most 2 trials at once, no model calls.
+
+| Check | Result |
+|---|---|
+| Nop (no change) scores 0 | 60 of 60 tasks |
+| Oracle (reference fix) scores 1, both attempts | 59 of 60 tasks (119 of 120 trials) |
+| Not reproducible | `django__django-13089`: oracle 1, 0 (a timing-dependent PASS_TO_PASS cache test failed once); excluded, not replaced |
+| Grading time, 180 trials | median 31 s, P90 66 s, max 109 s |
+

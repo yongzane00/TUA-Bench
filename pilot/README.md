@@ -23,6 +23,7 @@ fixes; it does not show business value.
 | [`tasks.md`](tasks.md), [`select_tasks.py`](select_tasks.py) | The data split and the rule that produced it |
 | [`reproducibility.md`](reproducibility.md), [`excluded.md`](excluded.md), [`check_tasks.py`](check_tasks.py) | Reproducibility check of every dev task and the tasks it excluded |
 | [`configs/`](configs/) | Checks without a model: `oracle-week1.yaml`, `oracle-dev-rest.yaml`, `check-dev-added.yaml` (reference fix), `nop-dev.yaml` (no change) |
+| [`select_fresh.py`](select_fresh.py), `configs/oracle-fresh.yaml`, `configs/nop-fresh.yaml` | The fresh stage-3 set for the Race study (60 drawn, 59 usable; [`tasks.md`](tasks.md)) and its oracle / nop check |
 | [`selftest/`](selftest/) | Harness checks with a scripted model, no model server: the stop and its cleanup (`selftest-interrupt.yaml`), plugin off = stock agent and separate clocks for concurrent trials (`selftest-baseline.yaml`, `compare_prompts.py`) |
 
 ## Task contract

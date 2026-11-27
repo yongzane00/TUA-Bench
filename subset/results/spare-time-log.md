@@ -107,3 +107,10 @@ when finish time does and does not separate right from wrong dones. SpecBuild mu
   streams), then group B (race 900, single 900: 3 streams), each after 10 quiet minutes. Status:
   `python3 subset/tools/race_status.py /mnt/cfresh/Users/<win-user>/Desktop/playground/TUA-Bench/jobs` and
   `~/work/race7-groups.log`. Expected: 10 to 12 h per round, about 30 to 36 h in all.
+- 2026-11-27 19:45: **Stage-3 fresh set ready: 59 of 60 usable.** `pilot/select_fresh.py` (rule committed in `42373d7`
+  before the draw): 93-task pool (Django, 2019-04-25 to 2022-01-26, rules of `select_tasks.py`, changed file not
+  changed by a dev task), seeded draw (`random.Random(20261127)`) of 30 "<15 min fix" + 30 "15 min - 1 hour". Oracle /
+  nop check (`pilot/configs/{oracle,nop}-fresh.yaml`, 2 trials at once, no model): nop 0 on 60 of 60, reference fix 1
+  on 119 of 120 trials. Excluded, not replaced: `django__django-13089` (oracle 1, 0; flaky cache test). List:
+  `pilot/tasks.md`, "Fresh set (stage 3)".
+
