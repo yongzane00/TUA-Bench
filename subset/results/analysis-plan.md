@@ -138,6 +138,37 @@ spent.
 should be about +-13 of 240. The effect seen on the subset (+7 of 120 at 3 rounds, +12 of 200 at 5) would be about
 +14 of 240, so "holds" is possible but not certain; "uncertain" is a real outcome and is reported as such.
 
+## Batch 7 (added 2026-11-27, before any of its trials): race pilot (H14), dev tasks
+
+H14 "Race" (harbor `terminus_2_harness14.py`; design in `spare-time-log.md`): K = 2 fresh H7 attempts run at once in
+one task container under one deadline, each with its own chat and terminal; attempt 2 works in a git worktree
+(`/testbed-2`). The first confirmed "done" wins: the other attempt is killed, the winner's change is the deliverable in
+/testbed, and the trial ends. With no "done" by the deadline, /testbed as attempt 1 left it is graded. The model sees
+the single arm's text and is not told that it races.
+
+| Item | Fixed value |
+|---|---|
+| Model, server | qwen3.8-flash-next on the qwen3.8 vLLM server, serving TUA-Bench alone |
+| Tasks | The 20 dev tasks in `pilot/tasks.md` |
+| Arms | `swe-dev-single-time600-rounds3` (H7 full, one attempt, 600 s), `swe-dev-race2-time600-rounds3` (H14, K = 2, 600 s), `swe-dev-single-time900-rounds3` (the batch 2 full arm), `swe-dev-race2-time900-rounds3` (H14, K = 2, 900 s), `swe-dev-single-time1200-rounds3` (one attempt, 1200 s: the stream-matched control, the race's 2 x 600 stream-seconds) |
+| Settings, every arm | As batch 2's full arm: real-time clock, hard deadline, `git diff` saved at the stop, Ctrl-C at the stop, report request; setup limit 1440 s (before the clock) |
+| Size | 3 rounds x 20 tasks per arm (60 trials per arm, 300 in all), quiet-start. At most 4 model streams at once (a race trial is 2): each round runs group A (race 600, single 600, single 1200: 4 streams) and then group B (race 900, single 900: 3 streams), each group after 10 quiet minutes (`subset/tools/run_groups.sh`) |
+| Primary metric | Solved (reward 1), x of 60 per arm; race minus single at 600 s |
+| Secondary comparisons | Race minus single at 900 s; race 600 minus single 1200 (same stream-seconds) |
+| Comparison | Paired bootstrap over the 20 tasks (a task's trials stay together), 4000 resamples, seed 0, 95% interval |
+| Secondary metrics | How races were decided (first done by attempt 1, by attempt 2, deadline); wrong first finishers (race won by a "done" whose change scores below 1); trial end time, median; stream-seconds per solved trial (race: the attempts' run times added; single: the run time); P95 delivery lateness past the deadline (trials that reach the deadline; for the race the end of the race, after cleanup) in every arm; stops that left a process running; worktree import-check failures (setup errors); race trials won by attempt 2 and solved |
+| Interference | Both attempts share the container: one CPU (`cpus = 1` in the task), /tmp, the conda environment and git's shared refs (stash). Reported as observed (e.g. both attempts writing the same /tmp file), not corrected |
+
+**Decision.** "Go to batch 8" (the confirmatory run) if race minus single at 600 s has a point estimate of at least +3
+of 60 and a lower bound above -3, and P95 delivery lateness is at most 5 s in both race arms. "Kill" if the point
+estimate is 0 or below at both budgets, or the lateness target fails again after one fix. Otherwise "uncertain". The
+stream-matched comparison is reported next to it: if race 600 is not above single 1200, the gain is the extra stream,
+not the selection by finish time, and the write-up says so.
+
+**Expected precision.** Batches 2 to 4 on these 20 tasks gave intervals of about +-6 of 60 for a difference of two
+arms; so only a gain of about +6 or more can show a lower bound above 0. The offline re-cut at 600 s (+20 of 180
+trials, about +7 of 60) is an upper guess: it ignores partial fixes saved at the cut and the shared CPU.
+
 ## Rules for all batches
 
 - No trial is dropped after the fact. A trial with an infrastructure error counts as a failure (missing reward = 0,
@@ -184,3 +215,4 @@ should be about +-13 of 240. The effect seen on the subset (+7 of 120 at 3 round
   unchanged.
 - 2026-11-24, before any trial of batch 6: its configs raise the Docker build limit to 7200 s and the agent setup limit to
   1440 s (both run before the agent's clock; Ubuntu package downloads at about 0.5 MB/s). The arms are unchanged.
+- 2026-11-27, before any trial of it: batch 7 (race pilot, H14) added. Batches 1 to 6 are unchanged.

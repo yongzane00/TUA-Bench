@@ -5,7 +5,7 @@
 
 Reads every trial's agent/episode-*/prompt.txt in order, replaces the container's hostname, collapses the pane's empty
 padding lines, and compares each H7 arm with stock terminus-2: identical prompt sequences pass; otherwise the differing
-lines are printed. Also checks that the trials overlapped in time and that each H7 trial's budget clock matches its own
+lines are printed. With no stock trial (selftest-race-k1.yaml), H14 with race_k 1 is compared with H7. Also checks that the trials overlapped in time and that each H7 trial's budget clock matches its own
 run time (no shared clock).
 """
 import difflib
@@ -37,7 +37,9 @@ def load(trial: Path):
 def main():
     job = Path(sys.argv[1])
     trials = [load(t) for t in sorted(job.glob("*__*")) if (t / "result.json").exists()]
-    stock = next(t for t in trials if "harness7" not in (t["version"] or ""))
+    # the reference: stock terminus-2; in the H14 race_k 1 check (selftest-race-k1.yaml) the H7 trial
+    stock = next((t for t in trials if not re.search(r"harness(7|14)", t["version"] or "")), None) or \
+        next(t for t in trials if "harness7" in (t["version"] or ""))
     print(f"stock: {stock['version']}, {len(stock['prompts'])} prompts, reward {stock['reward']}")
     for t in trials:
         if t is stock:

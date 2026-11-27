@@ -1,0 +1,25 @@
+# H14 self-test with a scripted model (no model server): two attempts that never finish. Checks the worktree
+# import check, two tmux sessions (pane logs show session, folder, PYTHONPATH, Django), one clock, and that the
+# deadline leaves /testbed as attempt 1 left it with no worktree (race.finish.clean).
+#
+#   cd ~/work/TUA-Bench
+#   PYTHONPATH=pilot/selftest uv run --no-sync harbor run -c pilot/selftest/selftest-race-deadline.yaml \
+#       -o <TUA-Bench on C:>/jobs/pilot/selftest-race-deadline --yes
+n_attempts: 1
+n_concurrent_trials: 1
+datasets:
+- path: ../datasets/swe-bench-verified
+  task_names:
+  - django__django-11099
+agents:
+- import_path: scripted_agent:ScriptedRace
+  model_name: openai/scripted-selftest
+  kwargs:
+    api_base: http://127.0.0.1:9/v1
+    race_k: 2
+    time_budget_sec: 40
+    hard_deadline: true
+    clock: wall
+    save_diff_of: /testbed
+    interrupt_at_stop: true
+    scripts: probe,probe

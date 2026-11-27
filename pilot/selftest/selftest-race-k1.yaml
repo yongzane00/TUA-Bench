@@ -1,0 +1,40 @@
+# H14 with race_k 1 against H7, the same scripted conversation (no model server): the prompts must be identical.
+# Feedback hidden, so no meter line (its turns-fit number moves with millisecond timing; with feedback full the
+# prompts differed only there, 2026-11-27).
+# Compare with pilot/selftest/compare_prompts.py <job folder>.
+#
+#   cd ~/work/TUA-Bench
+#   PYTHONPATH=pilot/selftest uv run --no-sync harbor run -c pilot/selftest/selftest-race-k1.yaml \
+#       -o <TUA-Bench on C:>/jobs/pilot/selftest-race-k1 --yes
+n_attempts: 1
+n_concurrent_trials: 2
+datasets:
+- path: ../datasets/swe-bench-verified
+  task_names:
+  - django__django-11099
+agents:
+- import_path: scripted_agent:ScriptedH7
+  model_name: openai/scripted-selftest
+  kwargs:
+    api_base: http://127.0.0.1:9/v1
+    time_budget_sec: 600
+    hard_deadline: true
+    clock: wall
+    save_diff_of: /testbed
+    interrupt_at_stop: true
+    report_request: true
+    feedback: hidden
+    script: baseline
+- import_path: scripted_agent:ScriptedRace
+  model_name: openai/scripted-selftest
+  kwargs:
+    api_base: http://127.0.0.1:9/v1
+    race_k: 1
+    time_budget_sec: 600
+    hard_deadline: true
+    clock: wall
+    save_diff_of: /testbed
+    interrupt_at_stop: true
+    report_request: true
+    feedback: hidden
+    scripts: baseline

@@ -1,0 +1,24 @@
+# H14 self-test with a scripted model (no model server): both attempts run a 26-worker Django test run with verbose
+# output when the 40 s deadline comes (the worst case for delivery lateness: race.end_sec - 40, target 5 s).
+#
+#   cd ~/work/TUA-Bench
+#   PYTHONPATH=pilot/selftest uv run --no-sync harbor run -c pilot/selftest/selftest-race-floodstop.yaml \
+#       -o <TUA-Bench on C:>/jobs/pilot/selftest-race-floodstop --yes
+n_attempts: 3
+n_concurrent_trials: 1
+datasets:
+- path: ../datasets/swe-bench-verified
+  task_names:
+  - django__django-11149
+agents:
+- import_path: scripted_agent:ScriptedRace
+  model_name: openai/scripted-selftest
+  kwargs:
+    api_base: http://127.0.0.1:9/v1
+    race_k: 2
+    time_budget_sec: 40
+    hard_deadline: true
+    clock: wall
+    save_diff_of: /testbed
+    interrupt_at_stop: true
+    scripts: testflood,testflood

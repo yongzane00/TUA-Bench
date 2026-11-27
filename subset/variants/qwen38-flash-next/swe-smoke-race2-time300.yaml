@@ -1,0 +1,33 @@
+# qwen38-flash-next/swe-smoke-race2-time300 - live smoke of H14 (race, 2 attempts) before batch 7: two dev tasks,
+# one trial each, one after the other, 300 s. Made from swe-dev-race2-time600-rounds3.
+n_attempts: 1
+# setup limit 360 s -> 1440 s from round 2 (2026-11-23 19:55): Ubuntu apt downloads at 50-100 KB/s made the tool install
+# (before the agent clock starts) time out; infrastructure only, the same in both arms
+agent_setup_timeout_multiplier: 4
+n_concurrent_trials: 1
+datasets:
+- path: ../datasets/swe-bench-verified
+  task_names:
+  - django__django-11099
+  - django__django-11141
+agents:
+- name: null
+  model_name: openai/qwen3.8-flash-next
+  kwargs:
+    api_base: http://<qwen38-vllm-host-2>:8000/v1
+    temperature: 0.7
+    reasoning_effort: xhigh
+    max_turns: null
+    model_info:
+      max_input_tokens: 262144
+      max_output_tokens: 32768
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 4.7e-07
+    race_k: 2
+    time_budget_sec: 300
+    hard_deadline: true
+    clock: wall
+    save_diff_of: /testbed
+    interrupt_at_stop: true
+    report_request: true
+  import_path: harbor.agents.terminus_2.terminus_2_harness14:Terminus2Harness14

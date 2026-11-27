@@ -23,6 +23,7 @@ import json
 
 from harbor.agents.terminus_2.terminus_2 import Terminus2
 from harbor.agents.terminus_2.terminus_2_harness7 import Terminus2Harness7
+from harbor.agents.terminus_2.terminus_2_harness14 import RaceAttempt, Terminus2Harness14
 from harbor.llms.base import BaseLLM, LLMResponse
 from harbor.models.metric.usage_info import UsageInfo
 
@@ -50,6 +51,26 @@ SCRIPTS = {
                       "model_forms forms_tests\n", 120.0)])),
         (60.0, reply([("", 1.0)])),
     ],
+    # H14 race checks (pilot/selftest/selftest-race-*.yaml). "probe": show the attempt's session, folder, PYTHONPATH and
+    # Django in its pane log, then wait past the deadline. "quickdone": confirmed done at about 23 s (during the flood of
+    # the other attempt). "refdone": the reference fix of django__django-11099 in the attempt's own folder, then done.
+    # "idle": replies that take 300 s (cut by the deadline or cancelled when the other attempt wins).
+    "probe": [
+        (2.0, reply([("tmux display-message -p 'session=#S'; pwd; echo pythonpath=$PYTHONPATH; "
+                      "python -c 'import django; print(django.__file__)'\n", 2.0),
+                     ("sleep 300\n", 120.0)])),
+        (300.0, reply([("", 1.0)])),
+    ],
+    "quickdone": [
+        (20.0, reply([("echo quick\n", 0.5)], done=True)),
+        (2.0, reply([("echo quick-confirmed\n", 0.5)], done=True)),
+    ],
+    "refdone": [
+        (2.0, reply([(r"perl -pi -e 's/\+\$\x27$/+\\Z\x27/' django/contrib/auth/validators.py" + "\n", 0.5),
+                     ("git diff --stat\n", 0.5)], done=True)),
+        (2.0, reply([("echo ref-confirmed\n", 0.5)], done=True)),
+    ],
+    "idle": [(300.0, reply([("", 1.0)]))] * 3,
     # Plugin-off check: the same short conversation for stock terminus-2 and for H7 with each feedback level.
     # Commands with fixed output (no progress meters); 8 s replies so that concurrent trials overlap.
     "baseline": [
@@ -91,6 +112,27 @@ class ScriptedH7(Terminus2Harness7):
     def __init__(self, *args, script: str = "interrupt", **kwargs):
         super().__init__(*args, **kwargs)
         self._llm = ScriptedLLM(script)
+
+    def version(self) -> str | None:
+        return super().version() + "-scripted"
+
+
+class ScriptedRace(Terminus2Harness14):
+    """H14 with one script per attempt: `scripts: "testflood,quickdone"` gives attempt 1 the first, attempt 2 the second."""
+
+    def __init__(self, *args, scripts: str = "baseline", **kwargs):
+        self._scripts = scripts.split(",")
+        super().__init__(*args, **kwargs)
+
+    def _attempt_class(self):
+        scripts = self._scripts
+
+        class Attempt(RaceAttempt):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self._llm = ScriptedLLM(scripts[self.attempt - 1])
+
+        return Attempt
 
     def version(self) -> str | None:
         return super().version() + "-scripted"

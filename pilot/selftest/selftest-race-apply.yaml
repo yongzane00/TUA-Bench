@@ -1,0 +1,25 @@
+# H14 self-test with a scripted model (no model server): attempt 1 does nothing; attempt 2 makes the
+# reference fix of django__django-11099 in /testbed-2 and confirms done. Its change must replace /testbed and be graded
+# reward 1.
+#
+#   cd ~/work/TUA-Bench
+#   PYTHONPATH=pilot/selftest uv run --no-sync harbor run -c pilot/selftest/selftest-race-apply.yaml \
+#       -o <TUA-Bench on C:>/jobs/pilot/selftest-race-apply --yes
+n_attempts: 1
+n_concurrent_trials: 1
+datasets:
+- path: ../datasets/swe-bench-verified
+  task_names:
+  - django__django-11099
+agents:
+- import_path: scripted_agent:ScriptedRace
+  model_name: openai/scripted-selftest
+  kwargs:
+    api_base: http://127.0.0.1:9/v1
+    race_k: 2
+    time_budget_sec: 120
+    hard_deadline: true
+    clock: wall
+    save_diff_of: /testbed
+    interrupt_at_stop: true
+    scripts: idle,refdone
