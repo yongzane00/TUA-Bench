@@ -188,6 +188,24 @@ when finish time does and does not separate right from wrong dones. SpecBuild mu
   fresh container. Running in tmux `fresh9` (`~/work/batch9.sh`: `run_groups.sh`, 2 rounds, 4 at once; then
   `settle_report.py grade` and `report` to `~/work/batch9-report.md`). Expected: about 3.5 h per round, end of the
   chain about 05:30 on 2026-12-01.
+- 2026-12-01 06:08: **Batches 10 and 11 launched (Design 6, runs A and B), one chain in tmux `gen10`.** Harbor v29
+  (`fa439d0f`): `settle_stop: {quiet_sec, min_turns}` stops the attempt live (Ctrl-C, listing, saved diff) when the
+  normalised source diff has settled. Harbor v30 (`1e6baa82`): `ClaudeCodeSnap` saves the repo after each tool result
+  of an unchanged Claude Code. Frozen in `analysis-plan.md` ("Batch 10", "Batch 11", TUA-Bench `db2ec68`) before any
+  trial. Batch 10 reference, computed before the run (8a single-snap, simulated T, D120 k1): solved 40 of 60, so 26.7
+  of 40 and rule 1 passes at 22 to 31 of 40; settled-pass 32 of 41. Self-tests (not counted): the live check replayed
+  over the 118 batch 9 trials gives the same settle point as `exact_settle` in 118 of 118 (normalised diffs equal in
+  156 of 156 files); scripted, django__django-11880, rule scaled to D10 k1: stop 11 s after the fix while `sleep 600`
+  ran in the foreground, Ctrl-C ended it (no foreground job after), lateness 0.06 s, cleanup 1.5 s, reward 1; under a
+  26-worker test run lateness 0.08 s but cleanup 27.2 s (listing and Ctrl-C 9.8 s, saved diff 17.4 s); Claude Code
+  through a test proxy (300 s, 1 trial): 17 snapshot calls for 17 tool results, 2 written, max 1.0 s, the proxy's stop
+  seen, reward 1; its settle diff (scaled D20) graded 1 in a fresh container. Streams: in batch 5's proxy log one
+  Claude Code conversation had at most 1 request in flight (127 of 127). Chain (`~/work/gen10.sh`): batch 10, 2 rounds
+  -> `~/work/batch10-report.md` -> proxy on port 8913 (window `gen10:proxy11`) -> batch 11, 2 rounds -> grading ->
+  `~/work/batch11-report.md`. Logs: `~/work/gen10.log`, `gen10-groups.log`, `gen11-groups.log`, `gen11-grade.log`.
+  Batch 10 round 1 started 06:19 after the quiet gate. Expected: batch 10 about 08:45 (about 1 h per round at 4 at
+  once), batch 11 about 17:00 (about 3.5 to 4 h per round), its grading and report about 18:00. Done lines in
+  `~/work/gen10.log`: "BATCH 10 DONE", then "BATCH 11 CHAIN DONE".
 
 ## Batch 7 result (2026-11-30)
 
