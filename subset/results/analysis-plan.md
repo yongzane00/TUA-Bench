@@ -221,6 +221,37 @@ point is 0 or below, or the V(1200) difference is -6 or below. Otherwise "uncert
 
 **Expected precision.** About +-3 of 60 for the AUC (a mean of 4 correlated points) and +-6 for the end point V(1200).
 
+## Batch 9 (added 2026-11-30, before any of its trials): Settle simulated from per-turn snapshots, fresh tasks
+
+Design 4 of the spare-time study (`spare-time-log.md`). Batch 8a and the offline check
+(`spare-time-reports/settle-offline.md`) found many trials with a correct fix on disk long before they end. H16 "Settle"
+would stop a trial when its source diff stops changing and deliver that diff. Batch 9 tests it on tasks that no model
+has seen: one arm runs as batch 8a's single-snap arm (the model sees nothing new), the harness saves the repo after
+every turn, and the Settle arm T is simulated from those snapshots with the rule frozen here. With a snapshot after
+every turn the settle point is exact (no keystroke classifier).
+
+| Item | Fixed value |
+|---|---|
+| Model, server | qwen3.8-flash-next on the qwen3.8 vLLM server, serving TUA-Bench alone |
+| Tasks | The 59 usable fresh Django tasks (`pilot/tasks.md`, "Fresh set (stage 3)"; `django__django-13089` excluded, `pilot/excluded.md`) |
+| Arm C (run) | `swe-fresh-single-turnsnap-time1200-rounds2`: H7 full, 1200 s, as batch 8a single-snap (real-time clock, hard deadline, Ctrl-C at the stop, saved diff, report request, setup limit 1440 s before the clock), snapshots at 300, 600 and 900 s |
+| Per-turn snapshots (harbor v28, `snapshot_each_turn`) | After each turn's command waits, in the agent loop: the same command as the fixed-time snapshots (`git diff --binary` plus untracked non-test files up to 1 MB). A file is written only when the output changed (`agent/turn-snapshots/<turn>-<s>.diff`); `index.json` lists every turn (elapsed s on the budget clock, sha, bytes). Limit per call: 20 s or the time left; a call that times out or fails leaves that turn's state unknown. The calls run on the budget clock; their seconds are recorded |
+| Size | 2 rounds x 59 tasks = 118 trials, 4 at once (4 model streams), quiet-start rounds (10 quiet minutes, `subset/tools/run_groups.sh`). No optional third round |
+| Arm T (simulated) | C with a settle stop, rule D120 k1: settled = the normalised source diff (tracked files; test files and new files left out; `settle_offline.norm_diff`) is not empty and has not changed for at least 120 s and at least 1 turn since the turn of its last change (a turn with an unknown state counts as a change). Settle time s = that turn's snapshot time plus its call time, only if before the trial's end and the limit. T ends at s and delivers the snapshot in effect then; a trial that does not settle runs as in C. No extension. Script: `subset/tools/settle_report.py` |
+| Grading | After the runs, in fresh containers with agent `apply_diff`, at most 4 at once: every distinct settle deliverable, and the 300, 600 and 900 s snapshots of trials still running at t + 10 s. Identical diffs of a task are graded once; a deliverable equal to the trial's final state takes the trial's reward; an empty diff counts 0; a diff that does not apply counts 0 and is listed |
+| Primary 1 | Losses: the settled diff fails and the final is solved, x of 118. Pass: 4 or fewer |
+| Primary 2 | Delivered AUC, T - C. D(t) = solved and ended by t + 10 s (T: ended at s with the settled diff's grade, else as C); at 1200 s every trial counts by its grade; AUC = the mean over t = 300, 600, 900, 1200 s. Paired bootstrap over the 59 tasks (`ablation_report.gap_ci`, 4000 resamples, seed 0), 95% interval. Pass: lower bound above 0 |
+| Primary 3 | Stream-seconds summed over the 118 trials (C: the end of the agent loop; T: s if settled, else as C). Pass: T at most 0.80 x C |
+| Secondary | Settled diff passes, given the final is solved (target 0.90 or more); solved at the end, T - C (lower bound above -3 per 60; reported per 118 and per 60 = per 118 x 60 / 118); V(t) of C at 300, 600 and 900 s (as batch 8a); unsolved trials by cause (wrong done, never edited, still editing at the limit, settled wrong and ran to the limit); mixed tasks (solved in 1 of 2 rounds); host OOM stalls in the run window (`journalctl -k`, "invoked oom-killer"; trials running then are flagged and kept); per-turn snapshot overhead (seconds per trial) and timeouts; agreement with the keystroke classifier of `settle_offline.py` (cross-check only) |
+
+**Decision.** All three primaries pass: "Settle confirmed". Primary 1 fails (5 or more losses): "raise D or k;
+re-simulate; confirm on a new draw". Otherwise: "uncertain". Room test for Design 5 (reported, not a pass or fail for
+Settle): unsettled and unsolved trials (no settle point, final reward below 1) 24 or more of 118, and mixed tasks 8 or
+more of 59: Design 5 is worth running; else it is not.
+
+**Expected.** AUC T - C about +8 per 60 (the offline check on batch 8a: +8.8 and +8.0); losses 2 to 4 of 118;
+stream-seconds T about 0.70 to 0.75 x C.
+
 ## Rules for all batches
 
 - No trial is dropped after the fact. A trial with an infrastructure error counts as a failure (missing reward = 0,
@@ -270,3 +301,5 @@ point is 0 or below, or the V(1200) difference is -6 or below. Otherwise "uncert
 - 2026-11-27, before any trial of it: batch 7 (race pilot, H14) added. Batches 1 to 6 are unchanged.
 - 2026-11-30, before any trial of either: batches 8a (snapshots, anytime value) and 8b (H15 contract, conditional on
   8a) added. Batches 1 to 7 are unchanged.
+- 2026-11-30, before any trial of it: batch 9 (Design 4: per-turn snapshots, Settle simulated with rule D120 k1, 59
+  fresh tasks) added. Batches 1 to 8b are unchanged.

@@ -85,6 +85,22 @@ SCRIPTS = {
                      ("(cd /testbed/tests && python runtests.py --parallel 26 -v 2 admin_views admin_inlines "
                       "model_forms forms_tests > /tmp/flood.log 2>&1 &)\n", 0.5)])),
     ] + [(2.0, reply([("tail -c 300 /tmp/flood.log\n", 0.5)]))] * 30,
+    # Per-turn snapshots (v28, selftest-turnsnap.yaml, django__django-11880, limit 60 s): turn 1 changes nothing (not
+    # written); 2 a tracked edit (written); 3 an untracked file (written; the normalised source diff is unchanged); 4 an
+    # untracked test file (left out of the snapshot: not written); 5 undoes the edit of turn 2 and applies the reference
+    # fix (written); then 8 quiet turns (the settle point, with a scaled D of 10 s, falls among them); then a README edit
+    # (written; so the settle diff differs from the final state and is graded in a container); then quiet turns.
+    "turnsnap": [
+        (1.0, reply([("echo tick\n", 0.5)])),
+        (1.0, reply([("sed -i '1i # selftest partial' /testbed/django/forms/fields.py\n", 0.5)])),
+        (1.0, reply([("echo 'print(1)' > /testbed/reproduce_ts.py\n", 0.5)])),
+        (1.0, reply([("echo 'x = 1' > /testbed/tests/test_tsnew.py\n", 0.5)])),
+        (1.0, reply([("sed -i '1d' /testbed/django/forms/fields.py && sed -i 's/^        result.widget = "
+                      "copy.deepcopy(self.widget, memo)$/&\\n        result.error_messages = self.error_messages.copy()/' "
+                      "/testbed/django/forms/fields.py\n", 0.5)])),
+    ] + [(2.0, reply([("echo tick\n", 0.5)]))] * 8 + [
+        (1.0, reply([("echo '# selftest' >> /testbed/README.rst\n", 0.5)])),
+    ] + [(2.0, reply([("echo tick\n", 0.5)]))] * 30,
     # Plugin-off check: the same short conversation for stock terminus-2 and for H7 with each feedback level.
     # Commands with fixed output (no progress meters); 8 s replies so that concurrent trials overlap.
     "baseline": [
