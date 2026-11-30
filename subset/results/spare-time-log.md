@@ -113,4 +113,190 @@ when finish time does and does not separate right from wrong dones. SpecBuild mu
   nop check (`pilot/configs/{oracle,nop}-fresh.yaml`, 2 trials at once, no model): nop 0 on 60 of 60, reference fix 1
   on 119 of 120 trials. Excluded, not replaced: `django__django-13089` (oracle 1, 0; flaky cache test). List:
   `pilot/tasks.md`, "Fresh set (stage 3)".
+- 2026-11-30: **Batch 7 analysed: verdict uncertain** (race600 - single600 +2, -2 to +6; race600 is 5 below the
+  stream-matched single1200). Details in "Batch 7 result" below.
+
+## Batch 7 result (2026-11-30)
+
+Analysed by the frozen entry in `analysis-plan.md` ("Batch 7"). Script: `subset/tools/race_report.py` (read only;
+bootstrap of `ablation_report.gap_ci`: paired over the 20 tasks, 4000 resamples, seed 0). 300 trials, 0 errors, 3
+rounds per arm.
+
+### 1. Solved and the frozen comparisons
+
+| Arm | Solved | Mean reward |
+|---|---|---|
+| race600 (H14, K = 2, 600 s) | 43 of 60 | 0.717 |
+| single600 | 41 of 60 | 0.683 |
+| single1200 (stream-matched) | 48 of 60 | 0.800 |
+| race900 | 46 of 60 | 0.767 |
+| single900 | 46 of 60 | 0.767 |
+
+| Comparison | Solved difference of 60 (95% CI) |
+|---|---|
+| race600 - single600 (primary) | +2 (-2 to +6) |
+| race900 - single900 | +0 (-6 to +5) |
+| race600 - single1200 (same stream-seconds) | -5 (-12 to +2) |
+| race900 - single1200 | -2 (-8 to +4) |
+| single900 - single600 | +5 (-1 to +11) |
+| single1200 - single600 | +7 (+1 to +15) |
+
+Decision: the primary point is +2 (go needs +3 or more); its lower bound is -2 (passes, needs above -3). Race P95
+delivery lateness is 4.6 s at 600 s (passes) and 6.4 s at 900 s (fails the 5 s target). Kill needs a point of 0 or
+below at both budgets (+2 and +0). **Verdict: uncertain.** Race 600 is not above single 1200 (-5): by the frozen
+rule, the small gain at 600 s is the extra stream, not the selection by finish time.
+
+### 2. Frozen secondary metrics
+
+| Race arm | Won by attempt 1's done | Won by attempt 2's done | Deadline, attempt 1 delivered |
+|---|---|---|---|
+| race600 | 24 (22 solved) | 17 (14 solved) | 19 (7 solved) |
+| race900 | 19 (16 solved) | 27 (25 solved) | 14 (5 solved) |
+
+| Arm | Wrong dones (ended by a done, reward below 1) | Trial end, median s | Stream-seconds per solved | Reached deadline | Delivery lateness s, median / P95 / max | Work lateness s, median / P95 / max | Stops leaving a process |
+|---|---|---|---|---|---|---|---|
+| race600 | 5 of 41 | 466 | 1232 | 19 | 2.9 / 4.6 / 5.6 | 0.1 / 0.3 / 0.8 | 0 of 60 |
+| single600 | 5 of 37 | 498 | 688 | 23 | 2.1 / 4.9 / 5.7 | 0.0 / 0.8 / 1.3 | 0 of 60 |
+| single1200 | 6 of 49 | 570 | 828 | 11 | 2.5 / 6.9 / 6.9 | 0.0 / 1.0 / 1.0 | 0 of 60 |
+| race900 | 5 of 46 | 520 | 1423 | 14 | 2.7 / 6.4 / 6.5 | 0.1 / 0.8 / 1.4 | 0 of 60 |
+| single900 | 10 of 51 | 686 | 822 | 9 | 3.0 / 4.7 / 4.7 | 0.0 / 1.0 / 1.0 | 0 of 60 |
+
+- Worktree import-check failures: 0 of 60 in each race arm. Winner-2 apply failures: 0 of 17 (600 s), 0 of 27 (900 s).
+- Won by attempt 2 and solved (attempt 1 still working, then killed): 14 of 17 (600 s), 25 of 27 (900 s).
+- Loser killed after the decision: max 1.2 s (600 s), 0.4 s (900 s). Attempt 2 killed after the deadline: max 0.2 s
+  (600 s), 0.4 s (900 s).
+- Lateness above 5 s is not special to the race: single1200 has a P95 of 6.9 s. The race adds no lateness at 600 s.
+
+### 3. Diagnosis: why the offline prediction was wrong
+
+The offline re-cut predicted single600 at about 26 of 60 and race600 at about 32 of 60 (+7). Real: 41 and 43 (+2).
+
+**(a) The single 600 s arm adapts to its budget.** It declares done earlier, and it also delivers fixes at the cut.
+
+| Arm | Ended by a done | Done end s, P25 / P50 / P75 | Dones by 300 s | by 450 s | by 600 s |
+|---|---|---|---|---|---|
+| single600 | 37 of 60 | 284 / 413 / 481 | 11 | 23 | 36 |
+| single900 | 51 of 60 | 403 / 623 / 791 | 9 | 17 | 25 |
+| single1200 | 49 of 60 | 297 / 427 / 759 | 13 | 25 | 30 |
+| race600 | 41 of 60 | 275 / 373 / 469 | 12 | 27 | 41 |
+| race900 | 46 of 60 | 260 / 386 / 607 | 16 | 26 | 34 |
+
+| Source of single600's solved | Count |
+|---|---|
+| single900 re-cut at 600 s (done by 600 s and solved), the offline method | 23 of 60 |
+| real single600, solved by a done | 32 of 37 dones |
+| real single600, solved at the cut (partial work saved and graded) | 9 of 23 cut trials |
+| real single600, all | 41 of 60 |
+
+The re-cut method, run on this batch's single900, repeats the old prediction: 23 of 60 for single and 28.0 for race
+(+5). It misses the single arm by 18: 9 from earlier dones (32 vs 23) and 9 from fixes saved at the cut.
+
+**(b) Each race attempt is about as fast as a solo attempt.** The shared CPU costs little.
+
+| Arm | Attempts | Reply s, median | tok/s, median | Turns, median | s per turn, median | s per turn not in replies, median |
+|---|---|---|---|---|---|---|
+| race600 | 120 | 15.0 | 16 | 8 | 43.4 | 14.5 |
+| single600 | 60 | 14.0 | 17 | 9 | 42.3 | 12.5 |
+| race900 | 120 | 15.0 | 18 | 10 | 41.0 | 14.8 |
+| single900 | 60 | 13.0 | 19 | 14 | 38.3 | 17.8 |
+
+Race attempts have fewer turns because the race ends at the first done. "First done wins" simulated on pairs of real
+single-arm trials (independent attempts, no shared CPU, 6 ordered pairs per task) gives the real race result:
+
+| Race arm | Simulated from | Simulated race solved | Real race solved | Single solved |
+|---|---|---|---|---|
+| race600 | single600 pairs | 43.0 | 43 | 41 |
+| race900 | single900 pairs | 45.5 | 46 | 46 |
+| race600 | single900 pairs re-cut at 600 s (offline method) | 28.0 | 43 | 23 (re-cut) |
+
+So the race works as designed, and its attempts are not weaker. The gain is small because the single arm it is
+compared with is already strong.
+
+**(c) The two attempts are alike, and the tasks are nearly all-or-nothing.**
+
+| Race arm | Same change (L1), both non-empty | Winner solved, loser's change also solved | Winner wrong, loser's change solved | Winner wrong, loser's change also wrong |
+|---|---|---|---|---|
+| race600 | 27 of 44 | 26 | 0 | 3 |
+| race900 | 25 of 49 | 26 | 0 | 2 |
+
+The loser's outcome is inferred only where its change equals a graded final change of the same task in batch 7; the
+rest are empty or not matched (12 at 600 s, 18 at 900 s). No race lost a known-solved change by picking the wrong
+finisher.
+
+| Arm | Tasks mixed (1 or 2 of 3 solved) | Tasks 3 of 3 | Tasks 0 of 3 |
+|---|---|---|---|
+| single600 | 3 | 12 | 5 |
+| single900 re-cut at 600 s | 5 | 5 | 10 |
+| single900 | 5 | 12 | 3 |
+| single1200 | 4 | 14 | 2 |
+| race600 | 2 | 13 | 5 |
+| race900 | 2 | 14 | 4 |
+
+A race can gain only on a mixed task. The re-cut made 10 tasks look 0 of 3 at 600 s. The real single600 arm solves 12
+tasks 3 of 3 and leaves only 3 mixed; on those 3 the most a race can add is +4 of 60.
+
+**(d) Right and wrong dones.**
+
+| Arm | Right dones | Right done end s, median | Wrong dones | Wrong done end s, median |
+|---|---|---|---|---|
+| race600 | 36 | 372 | 5 | 460 |
+| single600 | 32 | 401 | 5 | 455 |
+| single1200 | 43 | 427 | 6 | 424 |
+| race900 | 41 | 419 | 5 | 295 |
+| single900 | 41 | 554 | 10 | 766 |
+
+"Right early, wrong late" holds only in single900 (554 vs 766 s). There the race halves the wrong dones (10 of 51 to
+5 of 46), but more race trials reach the deadline (14 vs 9) with the same 5 solved, so the net is 0. At 600 s and in
+single1200 the wrong dones come at about the same time as the right ones: finish time does not separate them.
+
+**(e) Per task (solved of 3; only the 8 tasks where the arms differ).**
+
+| Task | race600 | single600 | single1200 | race900 | single900 |
+|---|---|---|---|---|---|
+| django-10973 | 3 | 2 | 3 | 3 | 2 |
+| django-11087 | 0 | 0 | 2 | 0 | 2 |
+| django-11141 | 0 | 0 | 1 | 0 | 0 |
+| django-11149 | 0 | 0 | 2 | 2 | 2 |
+| django-11206 | 2 | 1 | 3 | 3 | 2 |
+| django-11211 | 3 | 3 | 3 | 2 | 3 |
+| django-11239 | 3 | 2 | 1 | 3 | 3 |
+| django-11276 | 2 | 3 | 3 | 3 | 2 |
+
+The other 12 tasks are the same in every arm: 10 are 3 of 3, and 2 are 0 of 3 (django-10999, django-11265). The race's
++2 at 600 s is +1 on 10973, 11206 and 11239 and -1 on 11276. The stream-matched single1200 gains on 11087, 11141 and
+11149, which need more than 600 s of one attempt.
+
+### 4. Time to delivery
+
+| Arm | Solved | Delivery s of solved, median | P25 | P75 |
+|---|---|---|---|---|
+| race600 | 43 | 424 | 314 | 547 |
+| single600 | 41 | 420 | 315 | 599 |
+| single1200 | 48 | 476 | 300 | 939 |
+| race900 | 46 | 457 | 294 | 690 |
+| single900 | 46 | 610 | 419 | 822 |
+
+Solved and ended by t (t + 10 s, so a trial cut at the deadline counts at its budget):
+
+| Arm | 120 s | 240 s | 360 s | 480 s | 600 s | 720 s | 840 s | 900 s | 1200 s |
+|---|---|---|---|---|---|---|---|---|---|
+| race600 | 2 | 7 | 17 | 29 | 43 | 43 | 43 | 43 | 43 |
+| single600 | 1 | 6 | 14 | 26 | 41 | 41 | 41 | 41 | 41 |
+| single1200 | 0 | 8 | 19 | 25 | 27 | 30 | 32 | 35 | 48 |
+| race900 | 1 | 9 | 19 | 25 | 31 | 36 | 39 | 46 | 46 |
+| single900 | 0 | 5 | 9 | 18 | 23 | 29 | 36 | 46 | 46 |
+
+- At 900 s the race delivers the same 46 solves sooner: median 457 vs 610 s; by 600 s, 31 vs 23 solved.
+- A shorter budget gives earlier delivery than the race: single600 has 41 solved by 600 s, race900 has 31.
+  The budget the model sees sets its pace.
+- These curves are not frozen metrics and have no intervals.
+
+### What this means
+
+1. Batch 7 does not support batch 8 as frozen: verdict uncertain, and single1200 is 5 above race600.
+2. The offline re-cut is not a valid model of a shorter budget, because the model paces itself to the budget it sees.
+3. The race mechanics work: 0 import failures, 0 processes left, kills within 1.2 s, lateness as in the single arms.
+4. Any selector has little room on these 20 tasks: 2 to 5 mixed tasks per arm.
+5. This is the Design 1 branch "gain equals the stream-matched single": on this set a second stream is worth more as
+   more time for one attempt than as a parallel attempt.
 
