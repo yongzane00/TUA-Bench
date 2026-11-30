@@ -625,6 +625,8 @@ The plan lists eight checks the plugin must pass and eight items a handover must
 | v24, v25 | harbor | `fb148dfe` | The stop is one `docker exec` (listing, Ctrl-C, 1 s, listing; SIGKILL only for what is left); a timer started inside the container when a turn's waits reach the deadline sends Ctrl-C at the deadline itself; stop parts timed (`stop_sec`, `kill_sec`, `timer_late_sec`, `diff_sec`) |
 | v26 | harbor | `927cb778` | H14 "Race" (`terminus_2_harness14.py`): K H7 attempts in one container, the first confirmed "done" wins; losers killed by an in-container watcher triggered through the bind-mounted log folder; a worktree winner's change applied to /testbed. Meter: per-attempt Ctrl-C timer, shared start time, process listing from the session's pane, timer time read in the stop call. 80 of 80 terminus-2 tests; self-tests in `spare-time-log.md` |
 | v26 | TUA-Bench | `aaf8d2e` | Batch 7 frozen in the analysis plan; five race-pilot configs; `subset/tools/run_groups.sh` (arms in groups under a stream limit), `race_status.py`; race self-tests in `pilot/selftest/` |
+| v27 | harbor | `eb168f83` | H15 "contract" in `budget_meter.py`: `contract_sec` with `contract_mode` extend (told the contract, raised once to the real limit) or target (target and limit shown, notice once the target passes); `snapshot_at_sec` saves the repo state at fixed times from a background task (no wait in the agent loop); agent `apply_diff` grades a saved diff in a fresh container. Settings unset: H7's text exactly. 87 of 87 terminus-2 tests (7 new), 4 new for `apply_diff`; self-tests in `spare-time-log.md` |
+| v27 | TUA-Bench | `906e0fb` | Batches 8a and 8b frozen in the analysis plan; four configs; `subset/tools/grade_snapshots.py`, `anytime_report.py`; H15 self-tests in `pilot/selftest/` |
 | 0.2.0 | harbor | `572e6af1`, `83e9be0d` | `time-budget` package release number and versions table (handover item 1) |
 | v6 | TUA-Bench | `f5f9c4f`, `011bc36` | `pilot/excluded.md` and rule 6; new split; first pilot batch configs (`swe-dev-{hidden,full,wrap120}-time900-rounds3`: 900 s, real-time clock, hard deadline, saved diff) |
 | v3 | TUA-Bench | `367a9e6` | `pilot/`: task contract, budget and logging spec, 20 + 40 Django task split, oracle config; H2 counts by time; `pilot/**` added to the redact filter in `.gitattributes` |
@@ -1108,3 +1110,6 @@ The plan lists eight checks the plugin must pass and eight items a handover must
   fail before the fix. (My watcher for this check never fired: its `pgrep` pattern matched its own command line.)
 - 2026-11-27 16:35: v26 (harbor `927cb778`): H14 "Race" built and checked with scripted self-tests and a live smoke;
   batch 7 (race pilot, frozen in `analysis-plan.md`) launched in tmux `race7`. Details in `spare-time-log.md`.
+- 2026-11-30 11:15: v27 (harbor `eb168f83`): H15 "contract" (extend / target) and snapshots built and checked with
+  scripted self-tests; batches 8a and 8b frozen in `analysis-plan.md`; 8a (snapshot measurement) launched in tmux `snap8`.
+  Details in `spare-time-log.md`, "Design 2".

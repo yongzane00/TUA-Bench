@@ -50,6 +50,32 @@ Branches if it fails: gain only at 600 s (time tool, add 450 s); first finisher 
 with agreement); gain equals the stream-matched single (speculative start at the P50 solve time); worktree
 interference (separate containers); nothing on Django (TUA with a snapshot-agreement selector, or sympy).
 
+## Design 2 (Fable, 2026-11-30): snapshots, then H15 "contract"
+
+Reading of batch 7: the model works to the deadline it sees (Parkinson's law). Single600 solved 41 of 60 by 600 s;
+single1200 had only 27 solved and ended by 600 s, and single900 23. A shorter announced deadline brings dones earlier;
+a longer one adds solves late (single1200 48 at the end). So spare time may be best spent by announcing a short deadline
+first and then giving more time, if the model's pace follows what it is told.
+
+Batch 8a (measurement, no change to what the model sees): H7 at 1200 s, shown and hidden, with the repo state saved at
+300, 600 and 900 s and graded afterwards. V(t) counts what a person who stopped the trial at t would have: solved and
+ended by t, or still running with a snapshot that passes. If the shown arm's V(600) is well below single600's 41, the
+1200 s attempt holds work back until late (pacing is real), and 8b tests a contract.
+
+Batch 8b (intervention, only if 8a finds pacing), two candidates with the real limit 1200 s:
+
+| Arm | What the model is told |
+|---|---|
+| A, extend ("ladder") | a 600 s budget; at the first update after 600 s, once, the budget is raised to 1200 s |
+| B, target ("announced form") | a 600 s target and the 1200 s hard limit from the start; a notice once the target passes |
+
+Branches:
+- 8a V(600) at 38 or more of 60: no pacing; skip 8b. The lead becomes snapshots as interruptibility (a graded
+  deliverable at any time) and "deliver then improve".
+- 8a V(600) at 35 or less: run 8b; 36 to 37: run 8b anyway. Hidden AUC 3 or more above shown: also compare A with hidden.
+- 8b: A works and B does not (B's AUC gain +1 or below): the pace follows the limit the model knows, so the ladder must
+  hide it. Both work: announce the target. Primary at 0 or below, or V(1200) 6 or more below single: kill.
+
 ## Novelty check (Claude, 2026-11-27, abstracts only)
 
 | Paper | Closest overlap | Difference from Race |
@@ -115,6 +141,43 @@ when finish time does and does not separate right from wrong dones. SpecBuild mu
   `pilot/tasks.md`, "Fresh set (stage 3)".
 - 2026-11-30: **Batch 7 analysed: verdict uncertain** (race600 - single600 +2, -2 to +6; race600 is 5 below the
   stream-matched single1200). Details in "Batch 7 result" below.
+- 2026-11-30: Design 2 received (section "Design 2" above); stage 1 handed to an Opus agent.
+- 2026-11-30 11:15: **Stage 1 of Design 2 done (v27), batch 8a launched.** Built in harbor `budget_meter.py` (commit
+  `eb168f83`): `contract_sec` + `contract_mode` (extend, target), `snapshot_at_sec` (background task on the budget
+  clock, one `docker exec` per time), and agent `apply_diff.py` (applies a saved diff in a fresh container for the
+  verifier). H15 is H7 with these settings; no new agent file. 87 of 87 terminus-2 unit tests (7 new) and 4 new for
+  `apply_diff`. Grading and report: `subset/tools/grade_snapshots.py`, `subset/tools/anytime_report.py`.
+
+  Scripted-model self-tests (`pilot/selftest/selftest-contract-*.yaml`, `selftest-snap-flood.yaml`,
+  `selftest-apply-diff.yaml`; no model server; contract 20 s and limit 40 s stand in for 600 and 1200 s):
+
+  | Check | Result |
+  |---|---|
+  | Settings unset (`selftest-contract-off`: stock, H7 hidden, H7 hidden with snapshots and the batch settings) | prompts identical to stock, 3 of 3 each. The full meter's text with the settings unset: exact-string unit tests (unchanged, pass) |
+  | Extend notice (2 trials, 3 s turns) | sent once, at 21.3 and 21.9 s: the first update after 20 s (the update before was at 17.8 and 18.7 s); budget sentence and meter show 20 s before it and 40 s after it; seen (a reply followed) 2 of 2; stop at 40.0 s as H7 |
+  | Target text (2 trials) | task text as designed; meter "Time 16 s: 4 s to the 20 s target, 24 s to the 40 s limit ... before the target"; "Target passed" once at 21.5 s; then "Time 21 s: 19 s to the limit ... before the limit" |
+  | Snapshot content (4 contract trials, at 10 and 30 s) | started 0.0 s late; call 0.2 to 1.6 s; tracked edit and untracked `reproduce_snap.py` in, untracked `tests/test_snapnew.py` left out |
+  | Snapshot during a 26-worker test flood in the background (`selftest-snap-flood`, 2 trials with snapshots, 2 without) | snapshot at 10 s started 0.0 s late but the call took 30.1 and 33.9 s (the task's 1 CPU was saturated) and was cancelled at the stop, so the 20 and 30 s snapshots never started. Agent loop: 4 turns by 40 s in all 4 trials; turns spanning the snapshot 9.4 to 19.9 s, the same turns without snapshots 9.7 to 18.0 s. Work lateness 0.1 and 3.9 s (without: 0.0, 0.0); delivery lateness 34.7 and 35.9 s (without: 45.7, 67.4 s: the background flood keeps running through the cleanup in both) |
+  | `apply_diff` round trip (4 batch-7 single600 `final.diff`, round 1) | rewards reproduced 4 of 4 (django-11206 1, 11239 1, 11149 0, 10973 0); all applied with exit 0 |
+  | `grade_snapshots.py` end to end (the extend self-test's snapshots at 10 and 30 s, with a new file) | applied with exit 0, graded 0 as expected (no fix), 43 s per one-trial job |
+
+  Design deviations: (1) the extension notice says the time really left ("18 s more from now" at 22 s), not the
+  increment, so that it agrees with the meter line under it; (2) after the target passes, the turns-fit item reads
+  "about N turns fit before the limit" (not given in the design); (3) snapshots use `git diff --binary` and
+  `GIT_OPTIONAL_LOCKS=0` (binary files apply; the snapshot takes no index lock, so it cannot make an agent's git command
+  fail), and skip untracked files above 1 MB; a test file is any untracked path under `tests/` or `test/`, or named
+  `test_*`, `*_test.py`, `tests.py`, `conftest.py`; (4) an empty snapshot is not graded in a container and counts 0
+  (nop scored 0 on all 20 dev tasks); (5) at t = 1200 s every trial counts by its final reward, also the few that end
+  later than 1210 s; (6) the 8b decision adds "uncertain" for results that meet none of the four rules.
+
+  Batch 8a and 8b frozen in `analysis-plan.md` (TUA-Bench commit `906e0fb`, before any trial). 8a launched in tmux
+  `snap8`: `run_groups.sh` with one group (single-snap and hidden-snap, 2 trials each, 4 streams), quiet start, 3
+  rounds; then, in the same session, `grade_snapshots.py` on both arms and `anytime_report.py 8a` (to
+  `~/work/snap8a-report.md`). Status: `python3 subset/tools/race_status.py
+  /mnt/cfresh/Users/<win-user>/Desktop/playground/TUA-Bench/jobs swe-dev-single-snap-time1200-rounds3
+  swe-dev-hidden-snap-time1200-rounds3`, `~/work/snap8-groups.log`, `~/work/snap8-grade.log`. Expected: about 2.5 h per
+  round (batch 7's single1200 took 4.3 h per round at 1 trial at a time), about 8 h for 3 rounds, then about 1 h of
+  grading.
 
 ## Batch 7 result (2026-11-30)
 
