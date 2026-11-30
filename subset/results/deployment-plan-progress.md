@@ -628,6 +628,7 @@ The plan lists eight checks the plugin must pass and eight items a handover must
 | v27 | harbor | `eb168f83` | H15 "contract" in `budget_meter.py`: `contract_sec` with `contract_mode` extend (told the contract, raised once to the real limit) or target (target and limit shown, notice once the target passes); `snapshot_at_sec` saves the repo state at fixed times from a background task (no wait in the agent loop); agent `apply_diff` grades a saved diff in a fresh container. Settings unset: H7's text exactly. 87 of 87 terminus-2 tests (7 new), 4 new for `apply_diff`; self-tests in `spare-time-log.md` |
 | v27 | TUA-Bench | `906e0fb` | Batches 8a and 8b frozen in the analysis plan; four configs; `subset/tools/grade_snapshots.py`, `anytime_report.py`; H15 self-tests in `pilot/selftest/` |
 | v28 | harbor | `ea73fe17` | Per-turn snapshots in `budget_meter.py`: `snapshot_each_turn` runs the snapshot command after each turn's command waits (limit `turn_snapshot_timeout_sec`, default 20 s, or the time left; `timeout` inside the container) and writes `turn-snapshots/<turn>-<s>.diff` only when the output changed; `index.json` lists every turn; overhead, timeouts and errors in the metadata. Off by default. 94 of 94 terminus-2 tests (7 new), 4 of 4 `apply_diff` |
+| v28 | TUA-Bench | `c13f348` | Batch 9 frozen in the analysis plan; config `swe-fresh-single-turnsnap-time1200-rounds2`; `subset/tools/settle_report.py` (grading and report of the simulated Settle arm); self-test `pilot/selftest/selftest-turnsnap.yaml` |
 | 0.2.0 | harbor | `572e6af1`, `83e9be0d` | `time-budget` package release number and versions table (handover item 1) |
 | v6 | TUA-Bench | `f5f9c4f`, `011bc36` | `pilot/excluded.md` and rule 6; new split; first pilot batch configs (`swe-dev-{hidden,full,wrap120}-time900-rounds3`: 900 s, real-time clock, hard deadline, saved diff) |
 | v3 | TUA-Bench | `367a9e6` | `pilot/`: task contract, budget and logging spec, 20 + 40 Django task split, oracle config; H2 counts by time; `pilot/**` added to the redact filter in `.gitattributes` |
@@ -1114,3 +1115,6 @@ The plan lists eight checks the plugin must pass and eight items a handover must
 - 2026-11-30 11:15: v27 (harbor `eb168f83`): H15 "contract" (extend / target) and snapshots built and checked with
   scripted self-tests; batches 8a and 8b frozen in `analysis-plan.md`; 8a (snapshot measurement) launched in tmux `snap8`.
   Details in `spare-time-log.md`, "Design 2".
+- 2026-11-30 20:38: v28 (harbor `ea73fe17`): per-turn snapshots built and checked with a scripted self-test; batch 9
+  (Settle simulated from per-turn snapshots, 59 fresh tasks) frozen in `analysis-plan.md` and launched in tmux `fresh9`.
+  Details in `spare-time-log.md`, Log.

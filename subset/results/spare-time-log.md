@@ -178,6 +178,16 @@ when finish time does and does not separate right from wrong dones. SpecBuild mu
   swe-dev-hidden-snap-time1200-rounds3`, `~/work/snap8-groups.log`, `~/work/snap8-grade.log`. Expected: about 2.5 h per
   round (batch 7's single1200 took 4.3 h per round at 1 trial at a time), about 8 h for 3 rounds, then about 1 h of
   grading.
+- 2026-11-30 20:38: **Batch 9 launched (Design 4: Settle simulated from per-turn snapshots, 59 fresh tasks).** Harbor
+  v28 (`ea73fe17`): `snapshot_each_turn` writes the repo state after a turn when it changed, with a 20 s limit per call.
+  Frozen in `analysis-plan.md` ("Batch 9", TUA-Bench `c13f348`) before any trial. Scripted self-test
+  (`pilot/selftest/selftest-turnsnap.yaml`, django__django-11880, not counted): written turns as designed (no change,
+  test file: not written; tracked edit, untracked file, fix, README: written); 15 and 30 s snapshots byte-identical to
+  the settle-point diff (graded once); limit 0.05 s: 20 of 20 calls timed out, loop held at most 0.08 s; under a
+  26-worker test run with a 3 s limit: 2 of 3 timed out at 3.0 s; the settle diff (scaled rule D10 k1) graded 1 in a
+  fresh container. Running in tmux `fresh9` (`~/work/batch9.sh`: `run_groups.sh`, 2 rounds, 4 at once; then
+  `settle_report.py grade` and `report` to `~/work/batch9-report.md`). Expected: about 3.5 h per round, end of the
+  chain about 05:30 on 2026-12-01.
 
 ## Batch 7 result (2026-11-30)
 
