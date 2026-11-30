@@ -1,0 +1,25 @@
+# Round trip of the snapshot grader (harbor agent apply_diff): four batch-7 final.diff files (single600, round 1; two
+# graded 1, two graded 0 with a change) applied in fresh containers and graded again; each reward must match the
+# recorded one. Paths use $TUA_JOBS (the jobs folder, as for the runs).
+#
+#   cd ~/work/TUA-Bench
+#   TUA_JOBS=<jobs folder> uv run --no-sync harbor run -c pilot/selftest/selftest-apply-diff.yaml \
+#       -o <TUA-Bench on C:>/jobs/pilot/selftest-apply-diff --yes
+n_attempts: 1
+n_concurrent_trials: 2
+datasets:
+- path: ../datasets/swe-bench-verified
+  task_names:
+  - django__django-11206
+  - django__django-11239
+  - django__django-11149
+  - django__django-10973
+agents:
+- import_path: harbor.agents.apply_diff:ApplyDiffAgent
+  kwargs:
+    repo: /testbed
+    diffs:
+      django__django-11206: $TUA_JOBS/qwen38-flash-next/swe-dev-single-time600-rounds3/2026-11-27__16-46-05/django__django-11206__LJqivdY/agent/final.diff
+      django__django-11239: $TUA_JOBS/qwen38-flash-next/swe-dev-single-time600-rounds3/2026-11-27__16-46-05/django__django-11239__d9eJ7zu/agent/final.diff
+      django__django-11149: $TUA_JOBS/qwen38-flash-next/swe-dev-single-time600-rounds3/2026-11-27__16-46-05/django__django-11149__urqrXqH/agent/final.diff
+      django__django-10973: $TUA_JOBS/qwen38-flash-next/swe-dev-single-time600-rounds3/2026-11-27__16-46-05/django__django-10973__2otyeap/agent/final.diff

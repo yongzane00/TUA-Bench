@@ -169,6 +169,58 @@ not the selection by finish time, and the write-up says so.
 arms; so only a gain of about +6 or more can show a lower bound above 0. The offline re-cut at 600 s (+20 of 180
 trials, about +7 of 60) is an upper guess: it ignores partial fixes saved at the cut and the shared CPU.
 
+## Batch 8a (added 2026-11-30, before any of its trials): anytime value with snapshots, dev tasks
+
+Design 2 of the spare-time study (`spare-time-log.md`). Batch 7 showed that the single arm paces itself to the budget it
+sees (single600 41 of 60, against 23 for single900 re-cut at 600 s). Batch 8a measures, with no change to what the model
+sees, how much a 1200 s attempt has delivered at 300, 600 and 900 s: the repo state is saved at those times
+(`snapshot_at_sec`, harbor `budget_meter.py`, v27) and graded afterwards in fresh containers (agent `apply_diff`,
+`subset/tools/grade_snapshots.py`). If the 1200 s arm at 600 s is well below single600, the model works to its deadline
+(Parkinson's law) and batch 8b tests a contract that gives a shorter deadline first.
+
+| Item | Fixed value |
+|---|---|
+| Model, server | qwen3.8-flash-next on the qwen3.8 vLLM server, serving TUA-Bench alone |
+| Tasks | The 20 dev tasks in `pilot/tasks.md` |
+| Arms | `swe-dev-single-snap-time1200-rounds3` (H7 full, 1200 s, as batch 7 single1200) and `swe-dev-hidden-snap-time1200-rounds3` (feedback hidden: same stop, nothing shown); both with snapshots at 300, 600 and 900 s |
+| Settings, every arm | As batch 7: real-time clock, hard deadline, `git diff` saved at the stop, Ctrl-C at the stop, report request; setup limit 1440 s (before the clock). Snapshot: one call into the container at t on the budget clock if the trial still runs, even during a command: `git diff --binary` of /testbed plus every untracked file that is not a test file and not above 1 MB, to `agent/snapshot-<t>.diff`; the agent loop does not wait for it |
+| Size | 3 rounds x 20 tasks per arm (60 trials per arm, 120 in all); the two arms side by side with 2 trials each (4 model streams), quiet-start rounds (`subset/tools/run_groups.sh`) |
+| Snapshot grading | After the runs, one Harbor job per (arm, round, t): `apply_diff` applies the snapshot in a fresh task container and the task's verifier grades it; at most 4 containers at once. An empty snapshot counts 0 without a container (the nop check scored 0 on all 20 tasks). A snapshot that does not apply counts 0 and is listed |
+| Primary metric | Graded V(t) for t = 300, 600, 900, 1200 s, x of 60 per arm: a trial counts 1 at t if it ended by t + 10 s with reward 1, or was still running at t + 10 s and its snapshot at t was graded 1; at 1200 s every trial counts by its final reward. AUC = the mean of V over the 4 points |
+| Reference | Batch 7 single600: 41 of 60 at 600 s |
+| Comparison | Hidden minus single, AUC and each V(t): paired bootstrap over the 20 tasks (`ablation_report.gap_ci`), 4000 resamples, seed 0, 95% interval (`subset/tools/anytime_report.py 8a`) |
+| Secondary | Declaration-only profile (ended by a confirmed done by t + 10 s with reward 1); regressions (snapshot at t graded 1, final reward below 1); wrong dones; snapshot call lateness and duration (P95); P95 delivery lateness; snapshots missing or failing to apply |
+
+**Decision.** Pacing to the deadline is real if single-snap's graded V(600) is 35 of 60 or below: run batch 8b. No
+pacing if it is 38 or above: skip 8b; the lead becomes snapshots as interruptibility (a usable deliverable at any time)
+and "deliver then improve". At 36 or 37: run 8b anyway. If hidden-snap's AUC exceeds single-snap's by 3 or more, 8b
+also compares arm A with hidden-snap.
+
+**Expected precision.** About +-6 of 60 for a difference of two arms on these 20 tasks (batches 2 to 7). The
+single-arm thresholds (35 and 38 against the reference 41) are fixed points, not tests; a V(600) of 35 is 6 below the
+reference, about one interval width.
+
+## Batch 8b (added 2026-11-30, before any of its trials; runs only if batch 8a says so): H15 contract
+
+H15 "contract" (harbor `budget_meter.py`, v27): `time_budget_sec` stays the real limit (1200 s: stop, hard deadline,
+Ctrl-C, cleanup, saved diff unchanged); the model is first given a 600 s deadline.
+
+| Item | Fixed value |
+|---|---|
+| Model, server, tasks, settings | As batch 8a, snapshots at 300, 600 and 900 s in both arms |
+| Arms | A `swe-dev-contract600-extend-time1200-rounds3`: told a 600 s budget (stock sentence and meter with 600 s); at the first update after 600 s, once, an extension notice raises it to 1200 s, then the meter shows 1200 s. B `swe-dev-contract600-target-time1200-rounds3`: told a 600 s target and the 1200 s hard limit from the start; the meter shows the time to both; at the first update after 600 s, once, a "target passed" notice, then the meter shows the time to the limit |
+| Control | Batch 8a's single-snap arm (and hidden-snap, if 8a's AUC rule says so) |
+| Size | As batch 8a: 3 rounds x 20 tasks per arm, the two arms side by side with 2 trials each, quiet-start rounds |
+| Primary | AUC(A) - AUC(single-snap), paired bootstrap as batch 8a |
+| Secondary | V(600) and V(1200) differences A - single and B - single; AUC(B) - AUC(single-snap); A vs B; notices sent and seen, done after the notice and the time from notice to done; regressions; wrong dones; P95 delivery lateness |
+
+**Decision.** "Ladder works" if the primary lower bound is above 0 and the V(1200) difference (A - single) has a point
+of -3 or more. "Announced form works": the same rule for B. "Pacing follows the limit" if A works and AUC(B) -
+AUC(single-snap) has a point of +1 or below (telling the limit at the start undoes the gain). "Kill" if the primary
+point is 0 or below, or the V(1200) difference is -6 or below. Otherwise "uncertain".
+
+**Expected precision.** About +-3 of 60 for the AUC (a mean of 4 correlated points) and +-6 for the end point V(1200).
+
 ## Rules for all batches
 
 - No trial is dropped after the fact. A trial with an infrastructure error counts as a failure (missing reward = 0,
@@ -216,3 +268,5 @@ trials, about +7 of 60) is an upper guess: it ignores partial fixes saved at the
 - 2026-11-24, before any trial of batch 6: its configs raise the Docker build limit to 7200 s and the agent setup limit to
   1440 s (both run before the agent's clock; Ubuntu package downloads at about 0.5 MB/s). The arms are unchanged.
 - 2026-11-27, before any trial of it: batch 7 (race pilot, H14) added. Batches 1 to 6 are unchanged.
+- 2026-11-30, before any trial of either: batches 8a (snapshots, anytime value) and 8b (H15 contract, conditional on
+  8a) added. Batches 1 to 7 are unchanged.

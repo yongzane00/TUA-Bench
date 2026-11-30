@@ -1,0 +1,29 @@
+# H15 contract self-test, mode extend, scaled down: contract 20 s, limit 40 s, snapshots at 10 and 30 s (scripted model,
+# script contract in pilot/selftest/scripted_agent.py; no model server). Expected: the notice once, in the first update
+# after 20 s on the wall clock; the meter after it shows the limit; the stop at 40 s as H7; snapshot-10.diff and
+# snapshot-30.diff hold README.rst and reproduce_snap.py but not tests/test_snapnew.py.
+#
+#   cd ~/work/TUA-Bench
+#   PYTHONPATH=pilot/selftest uv run --no-sync harbor run -c pilot/selftest/selftest-contract-extend.yaml \
+#       -o <TUA-Bench on C:>/jobs/pilot/selftest-contract-extend --yes
+n_attempts: 2
+n_concurrent_trials: 1
+datasets:
+- path: ../datasets/swe-bench-verified
+  task_names:
+  - django__django-11099
+agents:
+- import_path: scripted_agent:ScriptedH7
+  model_name: openai/scripted-selftest
+  kwargs:
+    api_base: http://127.0.0.1:9/v1
+    time_budget_sec: 40
+    contract_sec: 20
+    contract_mode: extend
+    snapshot_at_sec: [10, 30]
+    hard_deadline: true
+    clock: wall
+    save_diff_of: /testbed
+    interrupt_at_stop: true
+    report_request: true
+    script: contract

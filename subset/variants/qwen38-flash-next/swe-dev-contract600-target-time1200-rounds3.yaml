@@ -1,0 +1,54 @@
+# qwen38-flash-next/swe-dev-contract600-target-time1200-rounds3 - H15 target: a 600 s target and the 1200 s hard limit, both shown; snapshots at 300, 600 and 900 s.
+# Batch 8b (intervention, run only if 8a says so), spare-time Design 2 (analysis-plan.md), 2026-11-30. Made from swe-dev-single-time1200-rounds3;
+# 2 trials at once (two arms side by side: 4 model streams).
+n_attempts: 1
+# setup limit 360 s -> 1440 s from round 2 (2026-11-23 19:55): Ubuntu apt downloads at 50-100 KB/s made the tool install
+# (before the agent clock starts) time out; infrastructure only, the same in both arms
+agent_setup_timeout_multiplier: 4
+n_concurrent_trials: 2
+datasets:
+- path: ../datasets/swe-bench-verified
+  task_names:
+  - django__django-9296
+  - django__django-10880
+  - django__django-10914
+  - django__django-10973
+  - django__django-10999
+  - django__django-11066
+  - django__django-11087
+  - django__django-11095
+  - django__django-11099
+  - django__django-11119
+  - django__django-11133
+  - django__django-11141
+  - django__django-11149
+  - django__django-11163
+  - django__django-11179
+  - django__django-11206
+  - django__django-11211
+  - django__django-11239
+  - django__django-11265
+  - django__django-11276
+agents:
+- name: null
+  model_name: openai/qwen3.8-flash-next
+  kwargs:
+    api_base: http://<qwen38-vllm-host-2>:8000/v1
+    temperature: 0.7
+    reasoning_effort: xhigh
+    max_turns: null
+    model_info:
+      max_input_tokens: 262144
+      max_output_tokens: 32768
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 4.7e-07
+    time_budget_sec: 1200
+    hard_deadline: true
+    clock: wall
+    save_diff_of: /testbed
+    interrupt_at_stop: true
+    report_request: true
+    contract_sec: 600
+    contract_mode: target
+    snapshot_at_sec: [300, 600, 900]
+  import_path: harbor.agents.terminus_2.terminus_2_harness7:Terminus2Harness7

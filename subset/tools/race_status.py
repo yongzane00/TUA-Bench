@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Status of the batch 7 race pilot: per arm and round, trials finished, solved (reward 1), errors, and for H14 arms
-how the race was decided (first done by attempt 1 or 2, or the deadline) and the losers' kill time.
+how the race was decided (first done by attempt 1 or 2, or the deadline) and the losers' kill time. Other arms (batch 8)
+can be named after the jobs folder.
 
-    python3 subset/tools/race_status.py [jobs dir]      (default: $TUA_JOBS or the C-drive jobs folder)
+    python3 subset/tools/race_status.py [jobs dir] [arm ...]      (default: $TUA_JOBS or the C-drive jobs folder)
 """
 import json
 import os
@@ -12,6 +13,7 @@ from pathlib import Path
 
 ARMS = ["swe-dev-single-time600-rounds3", "swe-dev-race2-time600-rounds3", "swe-dev-single-time1200-rounds3",
         "swe-dev-single-time900-rounds3", "swe-dev-race2-time900-rounds3"]
+ARMS = sys.argv[2:] or ARMS
 jobs = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get(
     "TUA_JOBS", "/mnt/c/Users/<win-user>/Desktop/playground/TUA-Bench/jobs")) / "qwen38-flash-next"
 

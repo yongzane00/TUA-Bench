@@ -71,6 +71,20 @@ SCRIPTS = {
         (2.0, reply([("echo ref-confirmed\n", 0.5)], done=True)),
     ],
     "idle": [(300.0, reply([("", 1.0)]))] * 3,
+    # H15 contract checks (pilot/selftest/selftest-contract-*.yaml, contract 20 s, limit 40 s): a tracked edit, an
+    # untracked file (in the snapshots) and an untracked test file (left out), then 3 s turns that never say done.
+    "contract": [
+        (1.0, reply([("echo '# selftest' >> /testbed/README.rst\n", 0.5),
+                     ("echo 'print(1)' > /testbed/reproduce_snap.py\n", 0.5),
+                     ("echo 'x = 1' > /testbed/tests/test_snapnew.py\n", 0.5)])),
+    ] + [(2.0, reply([("echo tick\n", 0.5)]))] * 30,
+    # Snapshots during a test flood (selftest-snap-flood.yaml): the 26-worker Django test run of "testflood" in the
+    # background, and 2 s turns that keep reading its log, so a snapshot that held up the loop would show as a long turn.
+    "snapflood": [
+        (1.0, reply([("echo '# selftest' >> /testbed/README.rst\n", 0.5),
+                     ("(cd /testbed/tests && python runtests.py --parallel 26 -v 2 admin_views admin_inlines "
+                      "model_forms forms_tests > /tmp/flood.log 2>&1 &)\n", 0.5)])),
+    ] + [(2.0, reply([("tail -c 300 /tmp/flood.log\n", 0.5)]))] * 30,
     # Plugin-off check: the same short conversation for stock terminus-2 and for H7 with each feedback level.
     # Commands with fixed output (no progress meters); 8 s replies so that concurrent trials overlap.
     "baseline": [
