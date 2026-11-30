@@ -101,6 +101,20 @@ SCRIPTS = {
     ] + [(2.0, reply([("echo tick\n", 0.5)]))] * 8 + [
         (1.0, reply([("echo '# selftest' >> /testbed/README.rst\n", 0.5)])),
     ] + [(2.0, reply([("echo tick\n", 0.5)]))] * 30,
+    # Live settle stop (v29, selftest-settle.yaml, django__django-11880, settle rule scaled to D10 k1): the first five
+    # turns of "turnsnap" (the reference fix at turn 5), then `sleep 600` in the foreground (waited 1 s) and quiet
+    # turns: the settle stop comes about 10 s after the fix, while the sleep runs, so its Ctrl-C must end it.
+    # The README edit of "turnsnap" never comes: the settled diff is the reference fix (reward 1).
+    "settle": [
+        (1.0, reply([("echo tick\n", 0.5)])),
+        (1.0, reply([("sed -i '1i # selftest partial' /testbed/django/forms/fields.py\n", 0.5)])),
+        (1.0, reply([("echo 'print(1)' > /testbed/reproduce_ts.py\n", 0.5)])),
+        (1.0, reply([("echo 'x = 1' > /testbed/tests/test_tsnew.py\n", 0.5)])),
+        (1.0, reply([("sed -i '1d' /testbed/django/forms/fields.py && sed -i 's/^        result.widget = "
+                      "copy.deepcopy(self.widget, memo)$/&\\n        result.error_messages = self.error_messages.copy()/' "
+                      "/testbed/django/forms/fields.py\n", 0.5)])),
+    ] + [(1.0, reply([("sleep 600\n", 1.0)]))] + [
+        (2.0, reply([("", 1.0)]))] * 30 + [(1.0, reply([("echo '# selftest' >> /testbed/README.rst\n", 0.5)]))],
     # Plugin-off check: the same short conversation for stock terminus-2 and for H7 with each feedback level.
     # Commands with fixed output (no progress meters); 8 s replies so that concurrent trials overlap.
     "baseline": [

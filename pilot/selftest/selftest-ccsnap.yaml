@@ -1,0 +1,32 @@
+# Self-test of harbor v30 (ClaudeCodeSnap) before batch 11 (not counted): Claude Code 2.1.322 on qwen3.8 through a test
+# proxy (port 8914, --budget 300, otherwise batch 11's flags), 1 trial on django__django-11880 (a fresh task; the trial
+# is not part of any batch). Checks: snapshots after tool results, index.json, final.diff/status, metadata, the proxy
+# stop seen, and settle_report.py grade/report on it (pilot/selftest-ccsnap).
+#
+#   cd ~/work/TUA-Bench
+#   uv run --no-sync harbor run -c pilot/selftest/selftest-ccsnap.yaml -o $TUA_JOBS/pilot/selftest-ccsnap --yes
+n_attempts: 1
+# setup limit (Claude Code install, before the clock) x4, as batch 9
+agent_setup_timeout_multiplier: 4
+n_concurrent_trials: 4
+datasets:
+- path: ../datasets/swe-bench-verified
+  task_names:
+  - django__django-11880
+agents:
+- name: null
+  import_path: harbor.agents.installed.claude_code_snap:ClaudeCodeSnap
+  model_name: qwen3.8-flash-next
+  kwargs:
+    version: "2.1.322"
+    disallowed_tools: "WebFetch WebSearch"
+    snapshot_repo: /testbed
+    snapshot_timeout_sec: 20
+  env:
+    ANTHROPIC_BASE_URL: http://host.docker.internal:8914
+    ANTHROPIC_API_KEY: EMPTY
+    CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
+    ANTHROPIC_DEFAULT_SONNET_MODEL: qwen3.8-flash-next
+    ANTHROPIC_DEFAULT_OPUS_MODEL: qwen3.8-flash-next
+    ANTHROPIC_DEFAULT_HAIKU_MODEL: qwen3.8-flash-next
+    CLAUDE_CODE_SUBAGENT_MODEL: qwen3.8-flash-next

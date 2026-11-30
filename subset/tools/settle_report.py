@@ -9,6 +9,11 @@
 for another jobs folder (e.g. pilot/selftest-turnsnap). Jobs folder from $TUA_JOBS. Only finished job folders count
 (one per round). The frozen entry is "Batch 9" in subset/results/analysis-plan.md.
 
+`--batch 11` (Claude Code through the proxy, harbor v30 `ClaudeCodeSnap`, cc-fresh-full-turnsnap-time1200-rounds2):
+the frozen entry "Batch 11": the same report plus primary 4 (settled diff passes given the final is solved, 0.90 or
+more) and the decision "Settle transfers" when all four pass. Its trials have no fixed-time snapshots (V(t) of C is
+not measured) and no terminus-2 keystrokes (no classifier cross-check); their clock starts at the `claude` launch.
+
 Arm C = the trials as run (H7 shown, 1200 s, harbor v28 `snapshot_each_turn`). Arm T = C with the settle stop,
 simulated from `agent/turn-snapshots/index.json` (every turn: elapsed s on the budget clock, whether the repo snapshot
 changed; a changed one is written as `<turn>-<s>.diff`):
@@ -52,6 +57,7 @@ ap.add_argument("config", nargs="?", default="swe-fresh-single-turnsnap-time1200
 ap.add_argument("--D", type=float, default=120.0)
 ap.add_argument("--k", type=int, default=1)
 ap.add_argument("--times", default="300,600,900,1200")
+ap.add_argument("--batch", default="9", choices=["9", "11"])
 ARGS = ap.parse_args()
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -382,7 +388,7 @@ def report():
                     missing.append(f"{os.path.basename(t['dir'])} settle")
         t["snap"] = {}
         for at in TIMES[:-1]:
-            if t["end"] <= at + GRACE:
+            if t["end"] <= at + GRACE or (ARGS.batch == "11" and not t["snaps"]):  # batch 11: no fixed-time snapshots
                 continue
             p = fixed_snap(t, at)
             if not p:
@@ -409,7 +415,8 @@ def report():
         return [dict(task=t["task"], solved=key(t)) for t in trials]
 
     per = 60 if n != 60 else None
-    print(f"# Batch 9 report: H16 Settle simulated from per-turn snapshots (rule {RULE})\n")
+    print(f"# Batch {ARGS.batch} report: H16 Settle simulated from per-turn snapshots (rule {RULE})"
+          + (", Claude Code + qwen3.8 through the time-budget proxy" if ARGS.batch == "11" else "") + "\n")
     print(f"Config `{MODEL_DIR}/{CFG}`; rounds (finished job folders): {len(jobs)} ({', '.join(jobs)}); "
           f"{n} trials on {len(tasks)} tasks; trial errors {sum(1 for t in trials if t['error'])}; times "
           f"{', '.join(f'{x:g}' for x in TIMES)} s.\n")
@@ -423,15 +430,25 @@ def report():
     endc = gap_ci(pseudo(lambda t: 1.0 if t["sT"] else 0.0), pseudo(lambda t: 1.0 if t["solved"] else 0.0))
     sC, sT = sum(t["streamC"] for t in trials), sum(t["streamT"] for t in trials)
     p1, p2, p3 = len(loss) <= 4, bool(auc and auc[1] > 0), sT <= 0.80 * sC
+    fs0 = [t for t in settled if t["solved"]]
+    fsp0 = sum(1 for t in fs0 if t["settle"]["grade"] == 1)
+    p4 = bool(fs0) and fsp0 / len(fs0) >= 0.90
 
     print("## 1. Primary metrics (frozen)\n")
-    table(["Metric", "Value", "Pass rule", "Pass"], [
+    rows = [
         ["1. Losses: settled diff fails, final solved", f"{len(loss)} of {n}", "4 or fewer", "yes" if p1 else "no"],
         ["2. Delivered AUC T - C (95% CI)", ci(auc, n, per), "lower bound above 0", "yes" if p2 else "no"],
         ["3. Stream-seconds T vs C", f"{sT:.0f} s vs {sC:.0f} s (T / C = {sT / sC:.2f})" if sC else "-",
          "T at most 0.80 x C", "yes" if p3 else "no"],
-    ])
-    if p1 and p2 and p3:
+    ]
+    if ARGS.batch == "11":
+        rows.append(["4. Settled diff passes, given the final is solved", f"{fsp0} of {len(fs0)}" + (
+            f" ({fsp0 / len(fs0):.2f})" if fs0 else ""), "0.90 or more", "yes" if p4 else "no"])
+    table(["Metric", "Value", "Pass rule", "Pass"], rows)
+    if ARGS.batch == "11":
+        verdict = ("Settle transfers" if p1 and p2 and p3 and p4 else
+                   "Settle does not transfer: the stop is not safe for Claude Code" if not (p1 and p4) else "uncertain")
+    elif p1 and p2 and p3:
         verdict = "Settle confirmed"
     elif not p1:
         verdict = "raise D or k; re-simulate; confirm on a new draw"
@@ -468,6 +485,9 @@ def report():
              " / ".join(str(sum(1 for t in settled if t["settle"]["src"] == s)) for s in ("container", "trial",
                                                                                          "missing"))],
             ["Settle deliverables that did not apply", sum(1 for t in settled if t["settle"].get("apply_ok") is False)]]
+    if ARGS.batch == "11":
+        rows.append(["Stopped by the proxy's deadline (its stop reply in Claude Code's output)",
+                     f"{sum(1 for t in trials if t['stop'] == 'time')} of {n}"])
     table(["Metric", "Value"], rows)
     def name(t):
         return os.path.basename(t["dir"])
@@ -477,15 +497,18 @@ def report():
     if gain:
         print("Gains: " + ", ".join(f"{name(t)} (settled {t['settle']['s']:.0f} s)" for t in gain) + "\n")
 
-    print("### V(t) of C: anytime value with the fixed-time snapshots (as batch 8a)\n")
-    table([f"V({x:g})" for x in TIMES], [[f"{sum(t['V'][x] for t in trials):.0f} of {n}" for x in TIMES]])
-    rows = []
-    for at in TIMES[:-1]:
-        st = [t["snap"][at] for t in trials if at in t["snap"]]
-        rows.append([f"{at:g}", len(st), st.count("1"), st.count("0"), st.count("empty"), st.count("apply-failed"),
-                     st.count("missing"), sum(1 for t in trials if t["snap"].get(at) == "1" and not t["solved"])])
-    table(["t", "Running at t + 10 s", "Graded 1", "Graded 0", "Empty", "Apply failed", "Missing",
-           "Regressions (1, final < 1)"], rows)
+    if ARGS.batch == "11":
+        print("### V(t) of C: not measured (no fixed-time snapshots in batch 11)\n")
+    else:
+        print("### V(t) of C: anytime value with the fixed-time snapshots (as batch 8a)\n")
+        table([f"V({x:g})" for x in TIMES], [[f"{sum(t['V'][x] for t in trials):.0f} of {n}" for x in TIMES]])
+        rows = []
+        for at in TIMES[:-1]:
+            st = [t["snap"][at] for t in trials if at in t["snap"]]
+            rows.append([f"{at:g}", len(st), st.count("1"), st.count("0"), st.count("empty"), st.count("apply-failed"),
+                         st.count("missing"), sum(1 for t in trials if t["snap"].get(at) == "1" and not t["solved"])])
+        table(["t", "Running at t + 10 s", "Graded 1", "Graded 0", "Empty", "Apply failed", "Missing",
+               "Regressions (1, final < 1)"], rows)
 
     print("### Unsolved trials of C, by cause\n")
     uns = [t for t in trials if not t["solved"]]
@@ -539,6 +562,8 @@ def report():
         ["Seconds per trial, median / P95 / max", f"{f1(q(tot, .5))} / {f1(q(tot, .95))} / {f1(max(tot, default=None))}"],
         ["All calls vs all stream-seconds of C", f"{sum(tot):.0f} s of {sC:.0f} s"]])
 
+    if ARGS.batch == "11":
+        return
     print("### Cross-check: keystroke classifier (settle_offline) vs the exact settle point\n")
     both = only_x = only_c = 0
     dif = []

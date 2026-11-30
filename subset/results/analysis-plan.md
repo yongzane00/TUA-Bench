@@ -252,6 +252,73 @@ more of 59: Design 5 is worth running; else it is not.
 **Expected.** AUC T - C about +8 per 60 (the offline check on batch 8a: +8.8 and +8.0); losses 2 to 4 of 118;
 stream-seconds T about 0.70 to 0.75 x C.
 
+## Batch 10 (added 2026-12-01, before any of its trials): live Settle fidelity (Design 6, run A)
+
+Design 6 of the spare-time study (`spare-time-log.md`). Batch 9 confirmed H16 "Settle" in simulation. Batch 10 runs the
+stop live and asks whether it behaves as the simulation said: the same solves, the same safety, a stop on time and no
+process left running. It is a fidelity check, not a new confirmation: the rule was designed on the batch 8a dev data, and
+these are the same 20 dev tasks.
+
+| Item | Fixed value |
+|---|---|
+| Model, server | qwen3.8-flash-next on the qwen3.8 vLLM server, serving TUA-Bench alone |
+| Tasks | The 20 dev tasks in `pilot/tasks.md` (as batch 8a) |
+| Arm (run) | `swe-dev-settle-live-time1200-rounds2`: batch 9's arm (H7 full, 1200 s, real-time clock, hard deadline, Ctrl-C at the stop, saved diff, report request, setup limit 1440 s before the clock, snapshots at 300, 600 and 900 s, per-turn snapshots with a 20 s limit) plus the live settle stop |
+| Live settle stop (harbor v29 `fa439d0f`, `settle_stop: {quiet_sec: 120, min_turns: 1}`) | After each turn's snapshot, in the agent loop: the normalised source diff (`budget_meter.norm_source_diff`, the same function as `settle_offline.norm_diff`: tracked files only, test files and new files left out) is compared with the one before; a turn whose snapshot call timed out or failed counts as a change. When it is not empty and unchanged for at least 120 s on the budget clock and at least 1 snapshot turn since the turn of its last change, the attempt stops through the budget stop (`stop: "settle"`): Ctrl-C to the terminal, the process listing, `final.diff` saved, then the verifier grades the container as it is. Settle time = the end of that turn's snapshot call. No settle stop once the 1200 s are used up. The model sees nothing new. Replayed through the 118 batch 9 trials, the live check gives the same settle turn and time as `settle_report.exact_settle` in 118 of 118 |
+| Size | 2 rounds x 20 tasks = 40 trials, 4 at once (4 model streams), quiet-start rounds (10 quiet minutes, `subset/tools/run_groups.sh`) |
+| Reference (computed before any trial, `settle_offline.summary` on batch 8a single-snap, rule D120 k1, keystroke classifier) | Simulated T: solved at the end 40 of 60 (26.7 per 40); fired 41, of which solved 32 (32 of 41 = 0.78); D(t) at 300 / 600 / 900 / 1200 s 24 / 35 / 36 / 40 of 60, AUC 33.75 of 60 (22.5 per 40). As run (C): 7 / 21 / 31 / 41, AUC 25.0 of 60 (16.7 per 40) |
+| Report | `subset/tools/settle_live_report.py` (read only; recomputes the reference and says so if it differs) |
+
+**Frozen pass rules.**
+
+| Rule | Definition | Pass |
+|---|---|---|
+| 1. Solved | Trials with reward 1 at the end, x of 40 | 22 to 31 (within +-5 of 26.7) |
+| 2. Settled-pass rate | Solved trials among the trials stopped by the settle stop (`budget.stop == "settle"`) | 0.68 to 0.88 |
+| 3. Delivery lateness | Per settle stop: the agent loop's end minus the settle time, both on the budget clock (metadata `settle.lateness_sec`); P95 over the settle stops (nearest rank) | 5 s or less, and measured on every settle stop |
+| 4. Processes left | Settle stops whose terminal still had a foreground job after the stop's Ctrl-C (and SIGKILL), or whose listing failed (`budget.stop_interrupt`). Background jobs (started with "&") are left running by design and reported | 0 |
+
+**Decision.** All four pass: "live Settle behaves as simulated". Otherwise the report names the failed rules: rule 1 or 2
+failed means the live stop changes the outcome (for example, a stop during a command that the simulation could not see);
+rule 3 or 4 failed means the stop mechanics need work before any live use.
+
+**Descriptive (no pass rule).** Stream-seconds (sum of `stopped_at_sec`) against 8a single as run and simulated, scaled
+by 40 / 60; D(t) at 300, 600, 900 and 1200 s and AUC against 8a single as run and simulated (paired bootstrap over the
+20 tasks, `ablation_report.gap_ci`, 4000 resamples, seed 0; different runs, so descriptive only); ends by cause (settle,
+own done, time); settle times; cleanup seconds; the end of the trial minus the settle time; per-turn snapshot timeouts.
+
+**Expected precision.** Solved at the end varies by about +-6 of 60 between runs of the same arm on these tasks (8a single
+41 vs batch 7 single1200 48), about +-4 of 40; rule 1's band of +-5 is at that noise.
+
+## Batch 11 (added 2026-12-01, before any of its trials): Settle with Claude Code through the proxy (Design 6, run B)
+
+Does Settle carry over to a second agent? Claude Code (harbor's `claude-code` agent, no code change) on the same model,
+through the time-budget proxy as in batch 5. As in batch 9, one arm is run with per-request snapshots and the Settle arm
+is simulated from them with the frozen rule (the model sees nothing new, so a run with Settle is identical up to the
+stop). The 59 fresh Django tasks were used by batch 9 with terminus-2; nothing was tuned on them for Claude Code, and
+the rule is not retuned.
+
+| Item | Fixed value |
+|---|---|
+| Model, server | qwen3.8-flash-next on the qwen3.8 vLLM server, serving TUA-Bench alone; no Anthropic API |
+| Tasks | The 59 usable fresh Django tasks (as batch 9) |
+| Arm C (run) | `cc-fresh-full-turnsnap-time1200-rounds2`: Claude Code 2.1.322, WebFetch and WebSearch off, through one proxy with batch 5's full-arm settings and a 1200 s budget (`--feedback full --budget 1200 --report-request --track-conversations --cap-tool-timeout Bash:timeout:ms:120000 --cap-margin 3.5`; `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`; the clock starts at the conversation's first model request; a reply running at 1200 s is cut and replaced by the stop reply); setup limit x4 (before the clock) |
+| Per-request snapshots (harbor v30 `1e6baa82`, `ClaudeCodeSnap`) | A watcher on the host reads Claude Code's stream-json output (`agent/claude-code.txt`, every 0.5 s) and, after new tool results, runs the same snapshot command as batch 9 (limit 20 s inside the container); tool results that arrive during a call get one call after it. A file is written only when the output changed (`agent/turn-snapshots/<n>-<s>.diff`; `index.json` as batch 9, one entry per call). The calls run beside Claude Code: it does not wait for them. The snapshot clock starts when the `claude` command is launched, a few seconds before the proxy's clock; trial ends and stream-seconds use the same clock. `final.diff` and `final.status` are saved when Claude Code exits |
+| Size | 2 rounds x 59 tasks = 118 trials, 4 at once, quiet-start rounds (10 quiet minutes). Streams: in batch 5's proxy log one Claude Code conversation had at most 1 model request in flight (127 of 127), and at most 2 for the 2 trials of an arm, so 4 trials are at most 4 streams |
+| Arm T (simulated) | C with a settle stop, rule D120 k1 as batch 9 (`settle_report.py --batch 11`): settled = the normalised source diff is not empty and unchanged for at least 120 s and at least 1 snapshot call since the call of its last change (a call that timed out or failed counts as a change); settle time = that call's start plus its seconds, only if before the trial's end and before 1200 s. T ends there with the snapshot in effect; otherwise as C. No extension |
+| Grading | As batch 9: every distinct settle deliverable that is not the final state, in fresh containers with agent `apply_diff`, at most 4 at once; an empty diff counts 0; a diff that does not apply counts 0 and is listed |
+| Primary 1 | Losses: the settled diff fails and the final is solved, x of 118. Pass: 4 or fewer |
+| Primary 2 | Delivered AUC, T - C (as batch 9: D(t) = solved and ended by t + 10 s, t = 300, 600, 900, 1200 s; paired bootstrap over the 59 tasks, 4000 resamples, seed 0). Pass: lower bound above 0 |
+| Primary 3 | Stream-seconds summed over the 118 trials (C: the end of the `claude` command; T: the settle time if settled, else as C). Pass: T at most 0.80 x C |
+| Primary 4 | Settled diff passes, given the final is solved. Pass: 0.90 or more |
+| Secondary | As batch 9: solved at the end, T - C; settled (fired); gains; settled, then the diff changed again; unsolved trials of C by cause (wrong done, never edited, still editing at the limit, settled wrong); mixed tasks; host OOM stalls; snapshot overhead (calls, timeouts, seconds). Not measured: V(t) of C (no fixed-time snapshots) and the keystroke cross-check (terminus-2 only). From the proxy log: trials stopped by the proxy's deadline |
+
+**Decision.** All four primaries pass: "Settle transfers" (to Claude Code). Primary 1 or 4 fails: "Settle does not
+transfer: the stop is not safe for Claude Code". Otherwise: "uncertain".
+
+**Expected.** No offline estimate exists for Claude Code. Its tool calls are finer than terminus-2 turns, and in
+batches 4 and 5 it ran its own checks more often, so it may settle later; a 120 s quiet period then saves less.
+
 ## Rules for all batches
 
 - No trial is dropped after the fact. A trial with an infrastructure error counts as a failure (missing reward = 0,
@@ -303,3 +370,5 @@ stream-seconds T about 0.70 to 0.75 x C.
   8a) added. Batches 1 to 7 are unchanged.
 - 2026-11-30, before any trial of it: batch 9 (Design 4: per-turn snapshots, Settle simulated with rule D120 k1, 59
   fresh tasks) added. Batches 1 to 8b are unchanged.
+- 2026-12-01, before any trial of either: batches 10 (live Settle, dev tasks) and 11 (Settle simulated for Claude Code
+  through the proxy, fresh tasks) added. Batches 1 to 9 are unchanged.

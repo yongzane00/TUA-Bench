@@ -1,0 +1,46 @@
+# Live settle stop (harbor v29, batch 10 stage 1), scripted model, no model server, on the fresh task
+# django__django-11880; the settle rule scaled to D10 k1 (batch 10 runs D120 k1). Two trials at once:
+#   1. script settle, limit 90 s: the stop comes about 10 s after the reference fix, while `sleep 600` runs in the
+#      foreground; expected: stop "settle", Ctrl-C ends the sleep (no foreground job after), final.diff = the fix
+#      (reward 1), metadata settle with settle_at_sec, change turn, file, lateness.
+#   2. script snapflood (README edit, then a 26-worker Django test run in the background, 2 s turns), limit 60 s,
+#      turn snapshot limit 20 s: the settle stop under load (lateness, cleanup, background jobs listed, not killed).
+#
+#   cd ~/work/TUA-Bench
+#   PYTHONPATH=pilot/selftest uv run --no-sync harbor run -c pilot/selftest/selftest-settle.yaml \
+#       -o $TUA_JOBS/pilot/selftest-settle --yes
+n_attempts: 1
+n_concurrent_trials: 2
+agent_setup_timeout_multiplier: 4
+datasets:
+- path: ../datasets/swe-bench-verified
+  task_names:
+  - django__django-11880
+agents:
+- import_path: scripted_agent:ScriptedH7
+  model_name: openai/scripted-selftest
+  kwargs:
+    api_base: http://127.0.0.1:9/v1
+    time_budget_sec: 90
+    hard_deadline: true
+    clock: wall
+    save_diff_of: /testbed
+    interrupt_at_stop: true
+    report_request: true
+    snapshot_each_turn: true
+    turn_snapshot_timeout_sec: 20
+    settle_stop: {quiet_sec: 10, min_turns: 1}
+    script: settle
+- import_path: scripted_agent:ScriptedH7
+  model_name: openai/scripted-selftest
+  kwargs:
+    api_base: http://127.0.0.1:9/v1
+    time_budget_sec: 60
+    hard_deadline: true
+    clock: wall
+    save_diff_of: /testbed
+    interrupt_at_stop: true
+    snapshot_each_turn: true
+    turn_snapshot_timeout_sec: 20
+    settle_stop: {quiet_sec: 10, min_turns: 1}
+    script: snapflood
