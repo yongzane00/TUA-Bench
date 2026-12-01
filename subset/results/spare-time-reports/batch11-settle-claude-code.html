@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batch 11 report: Settle transfers to a second agent (Claude Code)</title><style>
+:root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --head:#f6f8fa; --code:#eff2f5; --link:#0969da; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630; --link:#4493f8; } }
+:root[data-theme="dark"] { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630;
+  --link:#4493f8; }
+body { background:var(--bg); color:var(--fg); margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:960px; margin:0 auto; padding:24px 16px 64px; }
+h1 { font-size:1.7em; border-bottom:1px solid var(--line); padding-bottom:.3em; }
+h2 { font-size:1.35em; border-bottom:1px solid var(--line); padding-bottom:.2em; margin-top:1.8em; }
+h3 { font-size:1.1em; margin-top:1.4em; }
+a { color:var(--link); }
+nav { font-size:.9em; color:var(--muted); margin-bottom:8px; }
+.table-wrap { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; font-size:.92em; }
+th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+th { background:var(--head); }
+td:not(:first-child) { font-variant-numeric:tabular-nums; }
+code { background:var(--code); padding:.1em .35em; border-radius:4px; font-size:.88em; }
+pre { background:var(--code); padding:12px; border-radius:6px; overflow-x:auto; line-height:1.35; }
+pre code { padding:0; background:none; }
+</style></head>
+<body><main><nav><a href="index.html">All reports</a></nav>
+<h1>Batch 11 report: Settle transfers to a second agent (Claude Code)</h1>
+<p>Date: 2026-12-01. Study: spare time into better results (<code>subset/results/spare-time-log.md</code>).
+Frozen analysis plan: <code>subset/results/analysis-plan.md</code>, section "Batch 11" (committed before any trial, <code>db2ec68</code>).
+Harbor: branch <code>time-aware-plugin</code>, commit <code>1e6baa82</code> (v30, <code>ClaudeCodeSnap</code>). Report script:
+<code>subset/tools/settle_report.py --batch 11</code>; its output: <a href="batch11-frozen-output.html"><code>batch11-frozen-output.md</code></a>. Earlier: <a href="batch9-settle-fresh.html"><code>batch9-settle-fresh.md</code></a>,
+<a href="batch10-settle-live.html"><code>batch10-settle-live.md</code></a>.</p>
+<h2>1. Problem</h2>
+<p>Batches 9 and 10 showed that H16 "Settle" works for one agent, terminus-2. A stop rule that only works for one agent
+is a property of that agent, not a general method. Claude Code is a different agent:</p>
+<ul>
+<li>it makes many small tool calls instead of a few large turns;</li>
+<li>in batches 4 and 5 it ran its own checks more often, so it could settle later or change its fix after a pause.</li>
+</ul>
+<p>Batch 11 asks: with the rule frozen and not retuned, is the Settle stop still safe for Claude Code, and does it still
+deliver sooner with less server time?</p>
+<h2>2. Method</h2>
+<h3>2.1 Agent and simulation</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Agent</td>
+<td>Claude Code 2.1.322 (harbor <code>claude-code</code>, no code change), WebFetch and WebSearch off</td>
+</tr>
+<tr>
+<td>Model</td>
+<td>qwen3.8-flash-next, self-hosted, through the time-budget proxy (batch 5 full-arm settings, 1200 s budget)</td>
+</tr>
+<tr>
+<td>Tasks</td>
+<td>The 59 fresh Django tasks of batch 9; nothing was tuned on them for Claude Code</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>2 rounds x 59 tasks = 118 trials, 4 at once, quiet start</td>
+</tr>
+<tr>
+<td>Snapshots</td>
+<td>Harbor v30 reads Claude Code's output stream on the host and saves the repo diff after new tool results</td>
+</tr>
+<tr>
+<td>Arm C</td>
+<td>The attempt as run</td>
+</tr>
+<tr>
+<td>Arm T</td>
+<td>The same attempt, cut at its settle point (rule D120 k1, as batch 9); the settled diff is graded in a fresh container</td>
+</tr>
+</tbody>
+</table></div>
+<p>The model never sees the rule, so T is exact up to the stop (batch 10 showed a live stop matches the simulation for
+terminus-2).</p>
+<h3>2.2 Frozen pass rules</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Primary</th>
+<th>Pass rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Losses: the settled diff fails, the full attempt ends solved</td>
+<td>4 or fewer of 118</td>
+</tr>
+<tr>
+<td>2. Delivered AUC, T - C (paired bootstrap over 59 tasks)</td>
+<td>95% lower bound above 0</td>
+</tr>
+<tr>
+<td>3. Stream-seconds</td>
+<td>T at most 0.80 x C</td>
+</tr>
+<tr>
+<td>4. Settled diff passes, given the full attempt ends solved</td>
+<td>0.90 or more</td>
+</tr>
+</tbody>
+</table></div>
+<p>All four pass: "Settle transfers". Primary 1 or 4 fails: "does not transfer".</p>
+<h2>3. Findings</h2>
+<p>118 trials, 0 errors.</p>
+<h3>3.1 Primary result</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Primary</th>
+<th>Result</th>
+<th>Pass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Losses</td>
+<td>1 of 118</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>2. Delivered AUC, T - C</td>
+<td>+17.5 (+12.5 to +22.8) of 118</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>3. Stream-seconds</td>
+<td>T 88278 s vs C 113313 s (0.78)</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>4. Settled-pass given solved</td>
+<td>83 of 84 (0.99)</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Verdict by the frozen rule: Settle transfers to Claude Code.</strong></p>
+<h3>3.2 Solved results delivered over time</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>D(300)</th>
+<th>D(600)</th>
+<th>D(900)</th>
+<th>D(1200)</th>
+<th>AUC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C (as run)</td>
+<td>5</td>
+<td>20</td>
+<td>36</td>
+<td>101</td>
+<td>40.5</td>
+</tr>
+<tr>
+<td>T (Settle)</td>
+<td>21</td>
+<td>43</td>
+<td>67</td>
+<td>101</td>
+<td>58.0</td>
+</tr>
+</tbody>
+</table></div>
+<p>Solved at the end, T - C: +0 (-3 to +3) of 118.</p>
+<h3>3.3 Comparison with terminus-2 (batch 9, same 59 tasks, same rule)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item (of 118)</th>
+<th>terminus-2 (batch 9)</th>
+<th>Claude Code (batch 11)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Solved at the end, C</td>
+<td>94</td>
+<td>101</td>
+</tr>
+<tr>
+<td>Settle fired</td>
+<td>101</td>
+<td>89</td>
+</tr>
+<tr>
+<td>Losses</td>
+<td>2</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Settled-pass given solved</td>
+<td>86 of 88</td>
+<td>83 of 84</td>
+</tr>
+<tr>
+<td>AUC gain T - C</td>
+<td>+23.8</td>
+<td>+17.5</td>
+</tr>
+<tr>
+<td>D(600), C vs T</td>
+<td>30 vs 69</td>
+<td>20 vs 43</td>
+</tr>
+<tr>
+<td>Stream-seconds T / C</td>
+<td>0.63</td>
+<td>0.78</td>
+</tr>
+<tr>
+<td>Settled, then the diff changed again</td>
+<td>17 of 101</td>
+<td>15 of 89</td>
+</tr>
+</tbody>
+</table></div>
+<h3>3.4 Other results</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gains (settled diff passes, final fails)</td>
+<td>1 of 118</td>
+</tr>
+<tr>
+<td>Stopped by the proxy's deadline</td>
+<td>33 of 118</td>
+</tr>
+<tr>
+<td>Snapshot calls; timeouts; errors</td>
+<td>2654; 0; 0</td>
+</tr>
+<tr>
+<td>Snapshot call time, median / P95</td>
+<td>0.3 / 1.5 s</td>
+</tr>
+<tr>
+<td>All snapshot calls vs stream-seconds of C</td>
+<td>1255 s of 113313 s</td>
+</tr>
+<tr>
+<td>Unsolved trials of C</td>
+<td>17 of 118: 8 never edited, 4 wrong done, 2 still editing, 3 other</td>
+</tr>
+<tr>
+<td>Room test (unsettled and unsolved)</td>
+<td>12 of 118 (needed 24): Design 5 not worth running</td>
+</tr>
+</tbody>
+</table></div>
+<p>The one loss: django-12039, settled at 460 s, ended at 1005 s.</p>
+<h3>3.5 Host out-of-memory stalls</h3>
+<p>The kernel log has 22 out-of-memory events between 10:30 and 13:49, from processes outside this study. 18 of 118
+trials ran during them. They are flagged and kept, as the frozen plan says. A stall pauses every process on the host,
+so it slows both arms of a trial in the same way. It can delay a snapshot, which makes a settle point later, not
+earlier. So the stalls can only make T look worse. The loss and the gain trials are not among the 18.</p>
+<h2>4. Discussion</h2>
+<ol>
+<li><strong>The rule carries over without retuning.</strong> The same 120 s quiet period works for an agent with a different
+   action style. The safety numbers are as good as for terminus-2 (1 loss, 83 of 84 settled-pass).</li>
+<li><strong>The saving is smaller.</strong> Stream-seconds fall to 0.78 of C (terminus-2: 0.63), close to the 0.80 limit. Settle
+   fires less often (89 vs 101 of 118). A likely cause (not measured here): Claude Code ends by itself sooner after
+   its fix is stable, so less of its time is spare.</li>
+<li><strong>Claude Code is a stronger baseline.</strong> It solves 101 of 118 vs 94 for terminus-2, and fewer of its failures are
+   wrong dones (4 vs 13). Its main failure is never editing a file (8 of 17).</li>
+<li><strong>Spare time into more solves is still not available.</strong> As in batch 9, the end count does not change and the
+   room test fails. Settle turns spare time into earlier delivery and lower server cost, not into extra solves.</li>
+<li><strong>Limits.</strong>
+   - T is simulated; the live check (batch 10) was for terminus-2 only.
+   - One model and one task family. The second benchmark (TUA, batch 12) is running now.
+   - 18 of 118 trials ran during host stalls (Section 3.5).</li>
+</ol>
+<h2>5. Conclusion</h2>
+<ul>
+<li>The frozen verdict is "Settle transfers": 1 loss of 118, delivered AUC +17.5 (+12.5 to +22.8), 0.78 of the server
+  time, settled-pass 83 of 84.</li>
+<li>With Claude Code, Settle delivers 43 solved results by 600 s instead of 20, with the same end count (101 vs 101).</li>
+<li>The saving is smaller than for terminus-2 (0.78 vs 0.63 of server time), because Claude Code has less spare time.</li>
+<li>Two agents now pass. Next: batch 12, Settle on the TUA desktop tasks with a state hash instead of a code diff.</li>
+</ul>
+</main></body></html>

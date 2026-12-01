@@ -1,0 +1,2371 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>H16 &quot;Settle&quot;: offline check on batch 8a, with batch 7 as the hold-out</title><style>
+:root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --head:#f6f8fa; --code:#eff2f5; --link:#0969da; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630; --link:#4493f8; } }
+:root[data-theme="dark"] { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630;
+  --link:#4493f8; }
+body { background:var(--bg); color:var(--fg); margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:960px; margin:0 auto; padding:24px 16px 64px; }
+h1 { font-size:1.7em; border-bottom:1px solid var(--line); padding-bottom:.3em; }
+h2 { font-size:1.35em; border-bottom:1px solid var(--line); padding-bottom:.2em; margin-top:1.8em; }
+h3 { font-size:1.1em; margin-top:1.4em; }
+a { color:var(--link); }
+nav { font-size:.9em; color:var(--muted); margin-bottom:8px; }
+.table-wrap { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; font-size:.92em; }
+th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+th { background:var(--head); }
+td:not(:first-child) { font-variant-numeric:tabular-nums; }
+code { background:var(--code); padding:.1em .35em; border-radius:4px; font-size:.88em; }
+pre { background:var(--code); padding:12px; border-radius:6px; overflow-x:auto; line-height:1.35; }
+pre code { padding:0; background:none; }
+</style></head>
+<body><main><nav><a href="index.html">All reports</a></nav>
+<h1>H16 "Settle": offline check on batch 8a, with batch 7 as the hold-out</h1>
+<p>Date: 2026-11-30. Study: spare time into better results (<code>subset/results/spare-time-log.md</code>).
+Script: <code>subset/tools/settle_offline.py</code> (read only; its full output is in the appendix). Previous reports:
+<a href="batch8a-snapshots.html"><code>batch8a-snapshots.md</code></a>, <a href="batch7-race.html"><code>batch7-race.md</code></a>. No trial was run for this check.</p>
+<h2>1. Question</h2>
+<p>Batch 8a found that 24 of 60 trials per arm have a correct fix on disk at 300 s, but keep working for a median of
+about 300 s before "done". H16 "Settle" would stop such a trial without the hidden tests:</p>
+<ul>
+<li>Between turns, the harness reads the repo diff (tracked files, test files excluded).</li>
+<li>"Settled" = the diff is non-empty and unchanged for at least D seconds and at least k turns. Optional: the agent's
+  last own test command (at or after the last edit) printed success ("+test" below).</li>
+<li>Then a hard stop. The settled diff is the deliverable. The model sees nothing new.</li>
+<li>Trials that do not settle by 1200 s get an extension of E seconds.</li>
+</ul>
+<p>Fable's gate: do not run if precision &lt; 0.85 or losses &gt; 3 of 60.</p>
+<h2>2. Method</h2>
+<ul>
+<li>Turns come from <code>agent/trajectory.json</code>. A turn's commands run in [end of the previous turn + reply time, end of
+  the turn], on the budget clock (step time minus <code>agent_execution.started_at</code>; it equals the "[Time N" meter).</li>
+<li>Each turn's keystrokes are classified. Edit = can change a tracked non-test file: <code>sed -i</code>, <code>perl -i</code>, Python that
+  writes files (heredoc, <code>-c</code>, or a script written earlier by a heredoc and run later), redirection or <code>tee</code> into the
+  repo, <code>git checkout/stash/restore/apply/reset --hard</code>, <code>patch</code>, <code>cp</code>, <code>mv</code>, <code>rm</code>, editors, <code>makemigrations</code>.
+  Targets in <code>/tmp</code> or test files, <code>git apply --check</code>, and a <code>git stash</code> with its <code>pop</code> in the same command are not
+  edits.</li>
+<li>Repo states are known only at the snapshots (300 / 600 / 900 s) and at the end (<code>agent/final.diff</code>). A snapshot
+  taken during a <code>git stash</code> command is left out (it shows a temporary tree).</li>
+<li>Settle time s = the end of the first turn j after the last edit e with no edit in between, end(j) - end(e) &gt;= D and
+  j - e &gt;= k, before the trial ended. The deliverable is the repo after edit e. Its grade is known if a graded state
+  (snapshot or final) lies between edit e and the next edit. Else it is "unknown".</li>
+<li>Precision = deliverable passes / fired with a known grade. Loss = deliverable fails, final solved. Gain = deliverable
+  passes, final unsolved.</li>
+<li>T = C with the settle stop, no extension. D(t) = solved and ended by t + 10 s; at 1200 s every trial counts. AUC =
+  mean of D(300), D(600), D(900), D(1200). CIs: paired bootstrap over the 20 tasks (<code>gap_ci</code>, 4000 resamples, seed 0).</li>
+</ul>
+<h2>3. Classifier check</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Set</th>
+<th>Trials</th>
+<th>Edit turns</th>
+<th>Diff changed, no edit between (miss)</th>
+<th>Diff same, an edit turn wholly between (extra)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8a single</td>
+<td>60</td>
+<td>95</td>
+<td>0 of 63</td>
+<td>9 of 105</td>
+</tr>
+<tr>
+<td>8a hidden</td>
+<td>60</td>
+<td>96</td>
+<td>0 of 63</td>
+<td>5 of 91</td>
+</tr>
+<tr>
+<td>batch 7 single1200</td>
+<td>60</td>
+<td>97</td>
+<td>0 of 59</td>
+<td>0 of 1</td>
+</tr>
+<tr>
+<td>batch 7 single900</td>
+<td>60</td>
+<td>95</td>
+<td>0 of 59</td>
+<td>0 of 1</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>The first version missed 21 of 126 changes. The causes were Python scripts written to <code>/tmp</code> and run later, <code>cd</code>
+  inside the same command, and a <code>git stash</code> that the snapshot caught. After the fixes: 0 misses.</li>
+<li>The extras are edits that do not change the normalised diff: no-op <code>sed</code>, an edit and its undo, <code>git stash</code> / <code>git
+  stash pop</code> in two turns. They make the simulated settle later, so the simulation is conservative there.</li>
+<li>Batch 7 has no snapshots. There, the check is weak: it only tests "some edit before a non-empty final diff".</li>
+</ul>
+<h2>4. Rule grid: results</h2>
+<p>No rule passes the gate. Precision is 0.77 to 0.82 for every rule without "+test" in both arms, and at most 0.82 in
+the hidden arm with "+test" (0 of 24 rules pass).</p>
+<p>The misses of precision are almost all wrong fixes that the agent also delivers at the end. When the final is solved,
+the settled deliverable passes in nearly all cases.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Arm</th>
+<th>Fired</th>
+<th>Precision</th>
+<th>Passes when the final is solved</th>
+<th>Fired, final fails</th>
+<th>Losses</th>
+<th>Gains</th>
+<th>Unknown</th>
+<th>Banked s</th>
+<th>AUC T - C (95% CI)</th>
+<th>AUC, unknown = 0</th>
+<th>End T - C (95% CI)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D120 k1</td>
+<td>single</td>
+<td>41</td>
+<td>0.78</td>
+<td>32 of 33</td>
+<td>8</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>11834</td>
+<td>+8.8 (+5.2 to +12.5)</td>
+<td>+8.8</td>
+<td>-1 (-3 to 0)</td>
+</tr>
+<tr>
+<td>D120 k1</td>
+<td>hidden</td>
+<td>49</td>
+<td>0.78</td>
+<td>36 of 37</td>
+<td>9</td>
+<td>1</td>
+<td>0</td>
+<td>3</td>
+<td>14221</td>
+<td>+8.0 (+4.2 to +12.0)</td>
+<td>+6.2</td>
+<td>-1 (-3 to 0)</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>single</td>
+<td>42</td>
+<td>0.80</td>
+<td>33 of 34</td>
+<td>7</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+<td>11808</td>
+<td>+8.8 (+5.2 to +12.5)</td>
+<td>+7.8</td>
+<td>-1 (-3 to 0)</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>hidden</td>
+<td>47</td>
+<td>0.80</td>
+<td>36 of 37</td>
+<td>8</td>
+<td>1</td>
+<td>0</td>
+<td>2</td>
+<td>13745</td>
+<td>+7.5 (+3.8 to +11.5)</td>
+<td>+6.5</td>
+<td>-1 (-3 to 0)</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>single</td>
+<td>36</td>
+<td>0.81</td>
+<td>29 of 30</td>
+<td>6</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>10369</td>
+<td>+8.0 (+4.8 to +11.2)</td>
+<td>+8.0</td>
+<td>-1 (-3 to 0)</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>hidden</td>
+<td>45</td>
+<td>0.77</td>
+<td>34 of 35</td>
+<td>9</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+<td>12740</td>
+<td>+7.2 (+3.5 to +11.5)</td>
+<td>+6.2</td>
+<td>-1 (-3 to 0)</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>single</td>
+<td>17</td>
+<td>0.88</td>
+<td>15 of 15</td>
+<td>2</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>3262</td>
+<td>+2.2 (+1.0 to +3.5)</td>
+<td>+2.2</td>
+<td>0</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>hidden</td>
+<td>10</td>
+<td>0.80</td>
+<td>8 of 9</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>2259</td>
+<td>+0.5 (-0.5 to +1.5)</td>
+<td>+0.5</td>
+<td>-1 (-3 to 0)</td>
+</tr>
+</tbody>
+</table></div>
+<p>D120 k2 gives the same counts as D120 k1 (banked s 11711 / 13925).</p>
+<p>D(t) of the top rule (D120 k1), x of 60 at 300 / 600 / 900 / 1200 s:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>C actual</th>
+<th>T (settle stop)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>single</td>
+<td>7 / 21 / 31 / 41</td>
+<td>24 / 35 / 36 / 40</td>
+</tr>
+<tr>
+<td>hidden</td>
+<td>12 / 26 / 36 / 45</td>
+<td>29 / 37 / 41 / 44</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>The losses are the same 2 trials for every rule: <code>django-11206__3HV5v2c</code> (single: settled at 139 s, fixed later,
+  ended 1131 s) and <code>django-11149__4vrRpuf</code> (hidden: settled at 424 to 582 s, solved at the 1200 s limit). In both,
+  the agent left a partial fix unchanged for D seconds or more, then improved it.</li>
+<li>Gains: 0 for every rule. 8a had 0 regressions, so a settle stop cannot rescue a lost fix here.</li>
+<li>The AUC gain is large (+7 to +9 of 60 per arm) because fired trials end a mean of about 290 s sooner (banked s / fired). The end count drops by
+  1 per arm.</li>
+<li>Unknown grades are few for D &gt;= 90 (0 to 3 per arm). The "unknown = 0" column is the pessimistic bound.</li>
+<li>"+test" makes the stop rare (10 to 31 fired) and removes most of the gain. Its own-test parse ("OK", "N passed", no
+  "FAILED" / "Error") is a coarse proxy.</li>
+</ul>
+<h2>5. Trials that do not settle, and the extension E</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Arm</th>
+<th>Reached the limit</th>
+<th>Not settled</th>
+<th>Of these solved</th>
+<th>Still editing (last edit &lt; D before the limit)</th>
+<th>Quiet but not fired</th>
+<th>No edit at all</th>
+<th>E = banked s / not settled</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D120 k1</td>
+<td>single</td>
+<td>17</td>
+<td>10</td>
+<td>1</td>
+<td>1</td>
+<td>3</td>
+<td>6</td>
+<td>1183</td>
+</tr>
+<tr>
+<td>D120 k1</td>
+<td>hidden</td>
+<td>19</td>
+<td>6</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+<td>4</td>
+<td>2370</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>single</td>
+<td>17</td>
+<td>13</td>
+<td>3</td>
+<td>1</td>
+<td>6</td>
+<td>6</td>
+<td>908</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>hidden</td>
+<td>19</td>
+<td>9</td>
+<td>4</td>
+<td>3</td>
+<td>2</td>
+<td>4</td>
+<td>1527</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>E for equal stream-seconds is 900 to 2400 s per unsettled trial. The banked time is much larger than the time the
+  unsettled trials could use.</li>
+<li>10 of the 36 limit trials have no edit at all and an empty final diff. They made only 3 to 12 turns in 1200 s (long
+  replies). More time is unlikely to rescue them.</li>
+<li>Upper bound for the extension gain: the unsettled, unsolved trials, 9 (single) and 5 (hidden) of 60 for D120 k1.
+  Batch 7 marginals (600 to 900 s: +5; 900 to 1200 s: +2 of 60, for all trials) suggest +1 or +2 of 60 per 300 s.
+  That is about the size of the loss (-1 per arm).</li>
+</ul>
+<h2>6. Batch 7 hold-out</h2>
+<p>Batch 7 single1200 / single900 have no snapshots. So a settled deliverable is graded only when no edit follows it
+(then it equals the final).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Set</th>
+<th>Solved</th>
+<th>Fired</th>
+<th>No later edit: final solved</th>
+<th>Edit after the settle point</th>
+<th>Of these final solved (possible loss)</th>
+<th>Banked s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D120 k1</td>
+<td>single1200</td>
+<td>48 of 60</td>
+<td>50</td>
+<td>28 of 36</td>
+<td>14</td>
+<td>12 of 14</td>
+<td>15014</td>
+</tr>
+<tr>
+<td>D120 k1</td>
+<td>single900</td>
+<td>46 of 60</td>
+<td>52</td>
+<td>30 of 43</td>
+<td>9</td>
+<td>9 of 9</td>
+<td>13622</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>single1200</td>
+<td>48 of 60</td>
+<td>51</td>
+<td>30 of 38</td>
+<td>13</td>
+<td>11 of 13</td>
+<td>14464</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>single900</td>
+<td>46 of 60</td>
+<td>53</td>
+<td>30 of 43</td>
+<td>10</td>
+<td>10 of 10</td>
+<td>13357</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>single1200</td>
+<td>48 of 60</td>
+<td>49</td>
+<td>29 of 37</td>
+<td>12</td>
+<td>10 of 12</td>
+<td>13717</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>single1200</td>
+<td>48 of 60</td>
+<td>18</td>
+<td>13 of 15</td>
+<td>3</td>
+<td>3 of 3</td>
+<td>3749</td>
+</tr>
+</tbody>
+</table></div>
+<p>For comparison, in 8a (D120 k1) an edit followed the settle point in 10 (single) and 11 (hidden) fired trials. There,
+the settled deliverable passed in 8 of 10 and 7 of 8 with a known grade.</p>
+<ul>
+<li>Batch 7 has the same rate of "edit after settle" as 8a (9 to 14 of about 50 fired). Almost all of these trials end
+  solved.</li>
+<li>If the 8a pass rate (15 of 18) holds, the expected losses are about 2 (single1200) and 1 to 2 (single900) of 60.
+  The worst case is 12 and 9 of 60. This cannot be resolved without snapshots.</li>
+</ul>
+<h2>7. Decision</h2>
+<p><strong>No-go by Fable's criterion.</strong> No rule reaches precision 0.85 in both arms (0 of 24 rules).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Precision, best rule without "+test"</td>
+<td>0.77 to 0.82 per arm</td>
+</tr>
+<tr>
+<td>Losses in 8a</td>
+<td>1 of 60 per arm (passes the loss gate)</td>
+</tr>
+<tr>
+<td>Losses in batch 7, expected / worst case</td>
+<td>about 1 to 2 / up to 12 of 60</td>
+</tr>
+<tr>
+<td>AUC gain (8a, D120 k1)</td>
+<td>+8.8 and +8.0 of 60, CIs above 0</td>
+</tr>
+<tr>
+<td>End count change</td>
+<td>-1 of 60 per arm</td>
+</tr>
+<tr>
+<td>Extension gain, upper bound</td>
+<td>5 to 9 of 60; likely +1 to +2</td>
+</tr>
+</tbody>
+</table></div>
+<p>Notes on the decision:</p>
+<ol>
+<li>The precision gate mixes two things. About 1 in 5 settled diffs is a wrong fix that the agent also delivers at the
+   end. Stopping those trials costs nothing. Among trials that end solved, the settled diff passes in 68 of 70
+   (pooled, D120 k1). A gate on "passes when the final is solved" or on losses alone would pass in 8a.</li>
+<li>The rule is chosen on the same 8a data that it is scored on. This is optimistic. Batch 7 gives the same rate of
+   edits after the settle point, but it cannot grade those deliverables.</li>
+<li>The likely result of a run: a higher delivered AUC (trials end sooner), an end count 1 lower per arm, and an
+   extension that gives back about the same. The question for Fable is whether earlier delivery with no end gain is
+   worth a run. If yes, the gate needs a new precision definition first, and batch 7-style trials need snapshots so
+   that the losses can be graded.</li>
+</ol>
+<h2>8. Discussion</h2>
+<ol>
+<li><strong>Settle is an early-delivery result, not a "more solves" result.</strong> It ends solved trials about 200 s sooner on
+   average (11834 s saved over 60 trials) and loses about 1 of 60. It does not add solves.</li>
+<li><strong>The saved time has nowhere useful to go on these 20 tasks.</strong> Only 9 (shown) and 5 (hidden) of 60 trials are
+   unsettled and unsolved at the limit. 10 of the 36 trials at the limit never edited a file. One more fresh attempt
+   gives the same diff in 27 of 44 races (batch 7). The ceiling for any reuse of the time is below the noise (+-6).</li>
+<li><strong>The original precision gate was the wrong measure.</strong> The right question is whether the stop loses a solve. By
+   that measure (68 of 70 settled diffs pass when the final passes), the rule is safe in 8a.</li>
+<li><strong>Novelty.</strong> Measuring the gap between "solved" and "stopped" is already in Termination Lag (arXiv 2611.14960,
+   2026-11-11). EET and StopLoss stop runs with learned signals. Settle differs: no training, no tests, in-run, on a
+   wall-clock deadline, and it delivers an anytime result. That is a systems and evaluation contribution. It becomes
+   a top-venue result only if it holds across several agent-model pairs and benchmarks.</li>
+</ol>
+<h2>9. Conclusion</h2>
+<ul>
+<li>No-go for Settle as a way to gain solves on the dev tasks; the gate as first written also failed, for a reason
+  that note 1 of section 7 explains.</li>
+<li>Settle is a likely, safe early-delivery method: AUC +8 of 60, end -1 of 60, offline.</li>
+<li>Next (Fable Design 4, launched as batch 9): confirm Settle on the 59 fresh Django tasks with per-turn snapshots, so
+  that the stop is simulated exactly and every loss is graded. The same run measures whether harder tasks leave room
+  for more solves (room test for Design 5, a retry with a different strategy on stuck trials).</li>
+</ul>
+<h2>Appendix: script output</h2>
+<h3>A1. Classifier check (consecutive known repo states of a trial)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Set</th>
+<th>Trials</th>
+<th>Turns</th>
+<th>Edit turns</th>
+<th>Changed diff, no edit between (miss)</th>
+<th>Same diff, edit between (extra)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>single</td>
+<td>60</td>
+<td>769</td>
+<td>95</td>
+<td>0 of 63</td>
+<td>9 of 105</td>
+</tr>
+<tr>
+<td>hidden</td>
+<td>60</td>
+<td>840</td>
+<td>96</td>
+<td>0 of 63</td>
+<td>5 of 91</td>
+</tr>
+<tr>
+<td>single1200</td>
+<td>60</td>
+<td>875</td>
+<td>97</td>
+<td>0 of 59</td>
+<td>0 of 1</td>
+</tr>
+<tr>
+<td>single900</td>
+<td>60</td>
+<td>864</td>
+<td>95</td>
+<td>0 of 59</td>
+<td>0 of 1</td>
+</tr>
+</tbody>
+</table></div>
+<h3>A2. Rule grid (C with the settle stop, no extension)</h3>
+<h4>single</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Fired</th>
+<th>Deliverable passes (known)</th>
+<th>Precision</th>
+<th>Passes, when the final is solved</th>
+<th>Fired on a trial whose final fails</th>
+<th>Losses</th>
+<th>Gains</th>
+<th>Unknown</th>
+<th>Banked s</th>
+<th>AUC T - C (CI)</th>
+<th>AUC T - C, unknown = 0</th>
+<th>End T - C (CI)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D60 k1</td>
+<td>49</td>
+<td>35 of 46</td>
+<td>0.76</td>
+<td>35 of 36</td>
+<td>10</td>
+<td>1</td>
+<td>0</td>
+<td>3 (3 final solved)</td>
+<td>15945</td>
+<td>+9.8 (+6.0 to +13.8)</td>
+<td>+7.2</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D60 k2</td>
+<td>48</td>
+<td>36 of 46</td>
+<td>0.78</td>
+<td>36 of 37</td>
+<td>9</td>
+<td>1</td>
+<td>0</td>
+<td>2 (2 final solved)</td>
+<td>14466</td>
+<td>+9.5 (+5.7 to +13.5)</td>
+<td>+7.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D60 k3</td>
+<td>42</td>
+<td>33 of 41</td>
+<td>0.80</td>
+<td>33 of 34</td>
+<td>7</td>
+<td>1</td>
+<td>0</td>
+<td>1 (1 final solved)</td>
+<td>12025</td>
+<td>+8.8 (+5.2 to +12.5)</td>
+<td>+7.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k1</td>
+<td>48</td>
+<td>35 of 45</td>
+<td>0.78</td>
+<td>35 of 36</td>
+<td>9</td>
+<td>1</td>
+<td>0</td>
+<td>3 (3 final solved)</td>
+<td>14381</td>
+<td>+9.8 (+6.0 to +13.8)</td>
+<td>+7.2</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k2</td>
+<td>48</td>
+<td>36 of 46</td>
+<td>0.78</td>
+<td>36 of 37</td>
+<td>9</td>
+<td>1</td>
+<td>0</td>
+<td>2 (2 final solved)</td>
+<td>13820</td>
+<td>+9.5 (+5.7 to +13.5)</td>
+<td>+7.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>42</td>
+<td>33 of 41</td>
+<td>0.80</td>
+<td>33 of 34</td>
+<td>7</td>
+<td>1</td>
+<td>0</td>
+<td>1 (1 final solved)</td>
+<td>11808</td>
+<td>+8.8 (+5.2 to +12.5)</td>
+<td>+7.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k1</td>
+<td>41</td>
+<td>32 of 41</td>
+<td>0.78</td>
+<td>32 of 33</td>
+<td>8</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>11834</td>
+<td>+8.8 (+5.2 to +12.5)</td>
+<td>+8.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k2</td>
+<td>41</td>
+<td>32 of 41</td>
+<td>0.78</td>
+<td>32 of 33</td>
+<td>8</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>11711</td>
+<td>+8.8 (+5.2 to +12.5)</td>
+<td>+8.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>36</td>
+<td>29 of 36</td>
+<td>0.81</td>
+<td>29 of 30</td>
+<td>6</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>10369</td>
+<td>+8.0 (+4.8 to +11.2)</td>
+<td>+8.0</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k1</td>
+<td>36</td>
+<td>28 of 36</td>
+<td>0.78</td>
+<td>28 of 29</td>
+<td>7</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>9006</td>
+<td>+6.2 (+3.5 to +9.2)</td>
+<td>+6.2</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k2</td>
+<td>36</td>
+<td>28 of 36</td>
+<td>0.78</td>
+<td>28 of 29</td>
+<td>7</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>8883</td>
+<td>+6.2 (+3.5 to +9.2)</td>
+<td>+6.2</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k3</td>
+<td>33</td>
+<td>27 of 33</td>
+<td>0.82</td>
+<td>27 of 28</td>
+<td>5</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>8527</td>
+<td>+6.2 (+3.5 to +9.2)</td>
+<td>+6.2</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D60 k1 +test</td>
+<td>31</td>
+<td>25 of 31</td>
+<td>0.81</td>
+<td>25 of 25</td>
+<td>6</td>
+<td>0</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>7359</td>
+<td>+5.5 (+3.2 to +8.0)</td>
+<td>+5.5</td>
+<td>+0.0 (+0.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D60 k2 +test</td>
+<td>30</td>
+<td>25 of 30</td>
+<td>0.83</td>
+<td>25 of 25</td>
+<td>5</td>
+<td>0</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>6846</td>
+<td>+5.2 (+3.0 to +8.0)</td>
+<td>+5.2</td>
+<td>+0.0 (+0.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D60 k3 +test</td>
+<td>26</td>
+<td>22 of 26</td>
+<td>0.85</td>
+<td>22 of 22</td>
+<td>4</td>
+<td>0</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>5338</td>
+<td>+4.2 (+2.0 to +7.0)</td>
+<td>+4.2</td>
+<td>+0.0 (+0.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k1 +test</td>
+<td>29</td>
+<td>24 of 29</td>
+<td>0.83</td>
+<td>24 of 24</td>
+<td>5</td>
+<td>0</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>6469</td>
+<td>+4.7 (+2.5 to +7.5)</td>
+<td>+4.8</td>
+<td>+0.0 (+0.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k2 +test</td>
+<td>28</td>
+<td>24 of 28</td>
+<td>0.86</td>
+<td>24 of 24</td>
+<td>4</td>
+<td>0</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>6113</td>
+<td>+4.7 (+2.5 to +7.5)</td>
+<td>+4.8</td>
+<td>+0.0 (+0.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k3 +test</td>
+<td>25</td>
+<td>22 of 25</td>
+<td>0.88</td>
+<td>22 of 22</td>
+<td>3</td>
+<td>0</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>5083</td>
+<td>+4.0 (+1.7 to +6.7)</td>
+<td>+4.0</td>
+<td>+0.0 (+0.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k1 +test</td>
+<td>22</td>
+<td>19 of 22</td>
+<td>0.86</td>
+<td>19 of 19</td>
+<td>3</td>
+<td>0</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>4794</td>
+<td>+3.7 (+1.7 to +6.0)</td>
+<td>+3.8</td>
+<td>+0.0 (+0.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k2 +test</td>
+<td>22</td>
+<td>19 of 22</td>
+<td>0.86</td>
+<td>19 of 19</td>
+<td>3</td>
+<td>0</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>4671</td>
+<td>+3.7 (+1.7 to +6.0)</td>
+<td>+3.8</td>
+<td>+0.0 (+0.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k3 +test</td>
+<td>20</td>
+<td>18 of 20</td>
+<td>0.90</td>
+<td>18 of 18</td>
+<td>2</td>
+<td>0</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>4349</td>
+<td>+3.5 (+1.5 to +5.8)</td>
+<td>+3.5</td>
+<td>+0.0 (+0.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k1 +test</td>
+<td>18</td>
+<td>15 of 18</td>
+<td>0.83</td>
+<td>15 of 15</td>
+<td>3</td>
+<td>0</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>3557</td>
+<td>+2.2 (+1.0 to +3.5)</td>
+<td>+2.2</td>
+<td>+0.0 (+0.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k2 +test</td>
+<td>18</td>
+<td>15 of 18</td>
+<td>0.83</td>
+<td>15 of 15</td>
+<td>3</td>
+<td>0</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>3434</td>
+<td>+2.2 (+1.0 to +3.5)</td>
+<td>+2.2</td>
+<td>+0.0 (+0.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>17</td>
+<td>15 of 17</td>
+<td>0.88</td>
+<td>15 of 15</td>
+<td>2</td>
+<td>0</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>3262</td>
+<td>+2.2 (+1.0 to +3.5)</td>
+<td>+2.2</td>
+<td>+0.0 (+0.0 to +0.0)</td>
+</tr>
+</tbody>
+</table></div>
+<h4>hidden</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Fired</th>
+<th>Deliverable passes (known)</th>
+<th>Precision</th>
+<th>Passes, when the final is solved</th>
+<th>Fired on a trial whose final fails</th>
+<th>Losses</th>
+<th>Gains</th>
+<th>Unknown</th>
+<th>Banked s</th>
+<th>AUC T - C (CI)</th>
+<th>AUC T - C, unknown = 0</th>
+<th>End T - C (CI)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D60 k1</td>
+<td>54</td>
+<td>37 of 46</td>
+<td>0.80</td>
+<td>37 of 38</td>
+<td>8</td>
+<td>1</td>
+<td>0</td>
+<td>8 (7 final solved)</td>
+<td>17854</td>
+<td>+9.2 (+5.2 to +13.8)</td>
+<td>+4.0</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D60 k2</td>
+<td>53</td>
+<td>37 of 46</td>
+<td>0.80</td>
+<td>37 of 38</td>
+<td>8</td>
+<td>1</td>
+<td>0</td>
+<td>7 (6 final solved)</td>
+<td>16625</td>
+<td>+8.8 (+4.8 to +13.2)</td>
+<td>+4.0</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D60 k3</td>
+<td>47</td>
+<td>34 of 43</td>
+<td>0.79</td>
+<td>34 of 35</td>
+<td>8</td>
+<td>1</td>
+<td>0</td>
+<td>4 (3 final solved)</td>
+<td>14345</td>
+<td>+8.0 (+3.8 to +12.8)</td>
+<td>+5.0</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k1</td>
+<td>51</td>
+<td>38 of 47</td>
+<td>0.81</td>
+<td>38 of 39</td>
+<td>8</td>
+<td>1</td>
+<td>0</td>
+<td>4 (3 final solved)</td>
+<td>16057</td>
+<td>+8.5 (+4.8 to +12.5)</td>
+<td>+6.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k2</td>
+<td>51</td>
+<td>38 of 47</td>
+<td>0.81</td>
+<td>38 of 39</td>
+<td>8</td>
+<td>1</td>
+<td>0</td>
+<td>4 (3 final solved)</td>
+<td>15517</td>
+<td>+8.2 (+4.5 to +12.2)</td>
+<td>+6.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>47</td>
+<td>36 of 45</td>
+<td>0.80</td>
+<td>36 of 37</td>
+<td>8</td>
+<td>1</td>
+<td>0</td>
+<td>2 (1 final solved)</td>
+<td>13745</td>
+<td>+7.5 (+3.8 to +11.5)</td>
+<td>+6.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k1</td>
+<td>49</td>
+<td>36 of 46</td>
+<td>0.78</td>
+<td>36 of 37</td>
+<td>9</td>
+<td>1</td>
+<td>0</td>
+<td>3 (3 final solved)</td>
+<td>14221</td>
+<td>+8.0 (+4.2 to +12.0)</td>
+<td>+6.2</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k2</td>
+<td>49</td>
+<td>36 of 46</td>
+<td>0.78</td>
+<td>36 of 37</td>
+<td>9</td>
+<td>1</td>
+<td>0</td>
+<td>3 (3 final solved)</td>
+<td>13925</td>
+<td>+8.0 (+4.2 to +12.0)</td>
+<td>+6.2</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>45</td>
+<td>34 of 44</td>
+<td>0.77</td>
+<td>34 of 35</td>
+<td>9</td>
+<td>1</td>
+<td>0</td>
+<td>1 (1 final solved)</td>
+<td>12740</td>
+<td>+7.2 (+3.5 to +11.5)</td>
+<td>+6.2</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k1</td>
+<td>38</td>
+<td>29 of 37</td>
+<td>0.78</td>
+<td>29 of 30</td>
+<td>7</td>
+<td>1</td>
+<td>0</td>
+<td>1 (1 final solved)</td>
+<td>11135</td>
+<td>+6.0 (+3.0 to +9.2)</td>
+<td>+5.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k2</td>
+<td>38</td>
+<td>29 of 37</td>
+<td>0.78</td>
+<td>29 of 30</td>
+<td>7</td>
+<td>1</td>
+<td>0</td>
+<td>1 (1 final solved)</td>
+<td>11113</td>
+<td>+6.0 (+3.0 to +9.2)</td>
+<td>+5.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k3</td>
+<td>35</td>
+<td>27 of 35</td>
+<td>0.77</td>
+<td>27 of 28</td>
+<td>7</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>10348</td>
+<td>+5.5 (+2.3 to +9.0)</td>
+<td>+5.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D60 k1 +test</td>
+<td>35</td>
+<td>27 of 34</td>
+<td>0.79</td>
+<td>27 of 28</td>
+<td>6</td>
+<td>1</td>
+<td>0</td>
+<td>1 (0 final solved)</td>
+<td>9404</td>
+<td>+3.8 (+1.5 to +6.2)</td>
+<td>+3.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D60 k2 +test</td>
+<td>32</td>
+<td>25 of 31</td>
+<td>0.81</td>
+<td>25 of 26</td>
+<td>5</td>
+<td>1</td>
+<td>0</td>
+<td>1 (0 final solved)</td>
+<td>7945</td>
+<td>+3.5 (+1.3 to +5.8)</td>
+<td>+3.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D60 k3 +test</td>
+<td>24</td>
+<td>18 of 23</td>
+<td>0.78</td>
+<td>18 of 19</td>
+<td>4</td>
+<td>1</td>
+<td>0</td>
+<td>1 (0 final solved)</td>
+<td>5995</td>
+<td>+2.2 (+0.5 to +4.2)</td>
+<td>+2.2</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k1 +test</td>
+<td>28</td>
+<td>21 of 27</td>
+<td>0.78</td>
+<td>21 of 22</td>
+<td>5</td>
+<td>1</td>
+<td>0</td>
+<td>1 (0 final solved)</td>
+<td>7178</td>
+<td>+2.5 (+0.5 to +4.8)</td>
+<td>+2.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k2 +test</td>
+<td>26</td>
+<td>20 of 25</td>
+<td>0.80</td>
+<td>20 of 21</td>
+<td>4</td>
+<td>1</td>
+<td>0</td>
+<td>1 (0 final solved)</td>
+<td>6190</td>
+<td>+2.5 (+0.5 to +4.8)</td>
+<td>+2.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k3 +test</td>
+<td>22</td>
+<td>17 of 21</td>
+<td>0.81</td>
+<td>17 of 18</td>
+<td>3</td>
+<td>1</td>
+<td>0</td>
+<td>1 (0 final solved)</td>
+<td>5427</td>
+<td>+2.0 (+0.2 to +4.2)</td>
+<td>+2.0</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k1 +test</td>
+<td>20</td>
+<td>16 of 20</td>
+<td>0.80</td>
+<td>16 of 17</td>
+<td>3</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>4512</td>
+<td>+2.0 (+0.2 to +4.2)</td>
+<td>+2.0</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k2 +test</td>
+<td>20</td>
+<td>16 of 20</td>
+<td>0.80</td>
+<td>16 of 17</td>
+<td>3</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>4490</td>
+<td>+2.0 (+0.2 to +4.2)</td>
+<td>+2.0</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k3 +test</td>
+<td>19</td>
+<td>15 of 19</td>
+<td>0.79</td>
+<td>15 of 16</td>
+<td>3</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>4459</td>
+<td>+2.0 (+0.2 to +4.2)</td>
+<td>+2.0</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k1 +test</td>
+<td>11</td>
+<td>9 of 11</td>
+<td>0.82</td>
+<td>9 of 10</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>2312</td>
+<td>+0.5 (-0.5 to +1.5)</td>
+<td>+0.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k2 +test</td>
+<td>11</td>
+<td>9 of 11</td>
+<td>0.82</td>
+<td>9 of 10</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>2290</td>
+<td>+0.5 (-0.5 to +1.5)</td>
+<td>+0.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>10</td>
+<td>8 of 10</td>
+<td>0.80</td>
+<td>8 of 9</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>2259</td>
+<td>+0.5 (-0.5 to +1.5)</td>
+<td>+0.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+</tbody>
+</table></div>
+<h4>pooled</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Fired</th>
+<th>Deliverable passes (known)</th>
+<th>Precision</th>
+<th>Passes, when the final is solved</th>
+<th>Fired on a trial whose final fails</th>
+<th>Losses</th>
+<th>Gains</th>
+<th>Unknown</th>
+<th>Banked s</th>
+<th>AUC T - C (CI)</th>
+<th>AUC T - C, unknown = 0</th>
+<th>End T - C (CI)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D60 k1</td>
+<td>103</td>
+<td>72 of 92</td>
+<td>0.78</td>
+<td>72 of 74</td>
+<td>18</td>
+<td>2</td>
+<td>0</td>
+<td>11 (10 final solved)</td>
+<td>33799</td>
+<td>+19.0 (+12.0 to +26.5)</td>
+<td>+11.2</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D60 k2</td>
+<td>101</td>
+<td>73 of 92</td>
+<td>0.79</td>
+<td>73 of 75</td>
+<td>17</td>
+<td>2</td>
+<td>0</td>
+<td>9 (8 final solved)</td>
+<td>31091</td>
+<td>+18.2 (+11.2 to +26.0)</td>
+<td>+11.5</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D60 k3</td>
+<td>89</td>
+<td>67 of 84</td>
+<td>0.80</td>
+<td>67 of 69</td>
+<td>15</td>
+<td>2</td>
+<td>0</td>
+<td>5 (4 final solved)</td>
+<td>26370</td>
+<td>+16.8 (+10.2 to +24.2)</td>
+<td>+12.8</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k1</td>
+<td>99</td>
+<td>73 of 92</td>
+<td>0.79</td>
+<td>73 of 75</td>
+<td>17</td>
+<td>2</td>
+<td>0</td>
+<td>7 (6 final solved)</td>
+<td>30438</td>
+<td>+18.2 (+11.5 to +25.5)</td>
+<td>+14.0</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k2</td>
+<td>99</td>
+<td>74 of 93</td>
+<td>0.80</td>
+<td>74 of 76</td>
+<td>17</td>
+<td>2</td>
+<td>0</td>
+<td>6 (5 final solved)</td>
+<td>29337</td>
+<td>+17.8 (+11.0 to +25.0)</td>
+<td>+14.0</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>89</td>
+<td>69 of 86</td>
+<td>0.80</td>
+<td>69 of 71</td>
+<td>15</td>
+<td>2</td>
+<td>0</td>
+<td>3 (2 final solved)</td>
+<td>25553</td>
+<td>+16.2 (+10.0 to +23.0)</td>
+<td>+14.2</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k1</td>
+<td>90</td>
+<td>68 of 87</td>
+<td>0.78</td>
+<td>68 of 70</td>
+<td>17</td>
+<td>2</td>
+<td>0</td>
+<td>3 (3 final solved)</td>
+<td>26055</td>
+<td>+16.8 (+10.5 to +23.5)</td>
+<td>+15.0</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k2</td>
+<td>90</td>
+<td>68 of 87</td>
+<td>0.78</td>
+<td>68 of 70</td>
+<td>17</td>
+<td>2</td>
+<td>0</td>
+<td>3 (3 final solved)</td>
+<td>25636</td>
+<td>+16.8 (+10.5 to +23.5)</td>
+<td>+15.0</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>81</td>
+<td>63 of 80</td>
+<td>0.79</td>
+<td>63 of 65</td>
+<td>15</td>
+<td>2</td>
+<td>0</td>
+<td>1 (1 final solved)</td>
+<td>23108</td>
+<td>+15.2 (+9.2 to +21.8)</td>
+<td>+14.2</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k1</td>
+<td>74</td>
+<td>57 of 73</td>
+<td>0.78</td>
+<td>57 of 59</td>
+<td>14</td>
+<td>2</td>
+<td>0</td>
+<td>1 (1 final solved)</td>
+<td>20141</td>
+<td>+12.2 (+7.2 to +17.8)</td>
+<td>+11.8</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k2</td>
+<td>74</td>
+<td>57 of 73</td>
+<td>0.78</td>
+<td>57 of 59</td>
+<td>14</td>
+<td>2</td>
+<td>0</td>
+<td>1 (1 final solved)</td>
+<td>19996</td>
+<td>+12.2 (+7.2 to +17.8)</td>
+<td>+11.8</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k3</td>
+<td>68</td>
+<td>54 of 68</td>
+<td>0.79</td>
+<td>54 of 56</td>
+<td>12</td>
+<td>2</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>18875</td>
+<td>+11.8 (+6.5 to +17.5)</td>
+<td>+11.8</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D60 k1 +test</td>
+<td>66</td>
+<td>52 of 65</td>
+<td>0.80</td>
+<td>52 of 53</td>
+<td>12</td>
+<td>1</td>
+<td>0</td>
+<td>1 (0 final solved)</td>
+<td>16763</td>
+<td>+9.2 (+5.5 to +13.2)</td>
+<td>+9.2</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D60 k2 +test</td>
+<td>62</td>
+<td>50 of 61</td>
+<td>0.82</td>
+<td>50 of 51</td>
+<td>10</td>
+<td>1</td>
+<td>0</td>
+<td>1 (0 final solved)</td>
+<td>14791</td>
+<td>+8.8 (+5.2 to +12.5)</td>
+<td>+8.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D60 k3 +test</td>
+<td>50</td>
+<td>40 of 49</td>
+<td>0.82</td>
+<td>40 of 41</td>
+<td>8</td>
+<td>1</td>
+<td>0</td>
+<td>1 (0 final solved)</td>
+<td>11333</td>
+<td>+6.5 (+3.2 to +10.0)</td>
+<td>+6.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k1 +test</td>
+<td>57</td>
+<td>45 of 56</td>
+<td>0.80</td>
+<td>45 of 46</td>
+<td>10</td>
+<td>1</td>
+<td>0</td>
+<td>1 (0 final solved)</td>
+<td>13647</td>
+<td>+7.2 (+4.0 to +10.5)</td>
+<td>+7.2</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k2 +test</td>
+<td>54</td>
+<td>44 of 53</td>
+<td>0.83</td>
+<td>44 of 45</td>
+<td>8</td>
+<td>1</td>
+<td>0</td>
+<td>1 (0 final solved)</td>
+<td>12303</td>
+<td>+7.2 (+4.0 to +10.5)</td>
+<td>+7.2</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k3 +test</td>
+<td>47</td>
+<td>39 of 46</td>
+<td>0.85</td>
+<td>39 of 40</td>
+<td>6</td>
+<td>1</td>
+<td>0</td>
+<td>1 (0 final solved)</td>
+<td>10510</td>
+<td>+6.0 (+3.0 to +9.2)</td>
+<td>+6.0</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k1 +test</td>
+<td>42</td>
+<td>35 of 42</td>
+<td>0.83</td>
+<td>35 of 36</td>
+<td>6</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>9306</td>
+<td>+5.8 (+3.0 to +8.7)</td>
+<td>+5.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k2 +test</td>
+<td>42</td>
+<td>35 of 42</td>
+<td>0.83</td>
+<td>35 of 36</td>
+<td>6</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>9161</td>
+<td>+5.8 (+3.0 to +8.7)</td>
+<td>+5.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k3 +test</td>
+<td>39</td>
+<td>33 of 39</td>
+<td>0.85</td>
+<td>33 of 34</td>
+<td>5</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>8809</td>
+<td>+5.5 (+2.7 to +8.5)</td>
+<td>+5.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k1 +test</td>
+<td>29</td>
+<td>24 of 29</td>
+<td>0.83</td>
+<td>24 of 25</td>
+<td>4</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>5869</td>
+<td>+2.7 (+1.2 to +4.3)</td>
+<td>+2.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k2 +test</td>
+<td>29</td>
+<td>24 of 29</td>
+<td>0.83</td>
+<td>24 of 25</td>
+<td>4</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>5724</td>
+<td>+2.7 (+1.2 to +4.3)</td>
+<td>+2.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>27</td>
+<td>23 of 27</td>
+<td>0.85</td>
+<td>23 of 24</td>
+<td>3</td>
+<td>1</td>
+<td>0</td>
+<td>0 (0 final solved)</td>
+<td>5521</td>
+<td>+2.7 (+1.2 to +4.3)</td>
+<td>+2.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>single losses (trial, settle s, end s), any rule: django__django-11206__3HV5v2c (139, 1131), django__django-11206__3HV5v2c (443, 1131)</li>
+<li>hidden losses (trial, settle s, end s), any rule: django__django-11149__4vrRpuf (424, 1200), django__django-11149__4vrRpuf (437, 1200), django__django-11149__4vrRpuf (508, 1200), django__django-11149__4vrRpuf (582, 1200)</li>
+</ul>
+<h3>A3. Gate (precision &gt;= 0.85 and losses &lt;= 3 of 60, in both arms): 0 of 24 rules pass</h3>
+<p>Shown: the 4 rules with the highest pooled AUC gain when unknown deliverables count 0, among rules with losses &lt;= 3 in both arms, plus the best rule with the own-test condition.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Arm</th>
+<th>Fired</th>
+<th>Precision</th>
+<th>Losses</th>
+<th>Gains</th>
+<th>Unknown</th>
+<th>Banked s</th>
+<th>D(t) T</th>
+<th>D(t) C</th>
+<th>AUC T - C (CI)</th>
+<th>AUC, unknown = 0</th>
+<th>End T - C (CI)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D120 k1</td>
+<td>single</td>
+<td>41</td>
+<td>0.78</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>11834</td>
+<td>24 / 35 / 36 / 40</td>
+<td>7 / 21 / 31 / 41</td>
+<td>+8.8 (+5.2 to +12.5)</td>
+<td>+8.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k1</td>
+<td>hidden</td>
+<td>49</td>
+<td>0.78</td>
+<td>1</td>
+<td>0</td>
+<td>3</td>
+<td>14221</td>
+<td>29 / 37 / 41 / 44</td>
+<td>12 / 26 / 36 / 45</td>
+<td>+8.0 (+4.2 to +12.0)</td>
+<td>+6.2</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k1</td>
+<td>pooled</td>
+<td>90</td>
+<td>0.78</td>
+<td>2</td>
+<td>0</td>
+<td>3</td>
+<td>26055</td>
+<td>53 / 72 / 77 / 84</td>
+<td>19 / 47 / 67 / 86</td>
+<td>+16.8 (+10.5 to +23.5)</td>
+<td>+15.0</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k2</td>
+<td>single</td>
+<td>41</td>
+<td>0.78</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>11711</td>
+<td>24 / 35 / 36 / 40</td>
+<td>7 / 21 / 31 / 41</td>
+<td>+8.8 (+5.2 to +12.5)</td>
+<td>+8.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k2</td>
+<td>hidden</td>
+<td>49</td>
+<td>0.78</td>
+<td>1</td>
+<td>0</td>
+<td>3</td>
+<td>13925</td>
+<td>29 / 37 / 41 / 44</td>
+<td>12 / 26 / 36 / 45</td>
+<td>+8.0 (+4.2 to +12.0)</td>
+<td>+6.2</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k2</td>
+<td>pooled</td>
+<td>90</td>
+<td>0.78</td>
+<td>2</td>
+<td>0</td>
+<td>3</td>
+<td>25636</td>
+<td>53 / 72 / 77 / 84</td>
+<td>19 / 47 / 67 / 86</td>
+<td>+16.8 (+10.5 to +23.5)</td>
+<td>+15.0</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>single</td>
+<td>42</td>
+<td>0.80</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+<td>11808</td>
+<td>25 / 34 / 36 / 40</td>
+<td>7 / 21 / 31 / 41</td>
+<td>+8.8 (+5.2 to +12.5)</td>
+<td>+7.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>hidden</td>
+<td>47</td>
+<td>0.80</td>
+<td>1</td>
+<td>0</td>
+<td>2</td>
+<td>13745</td>
+<td>29 / 37 / 39 / 44</td>
+<td>12 / 26 / 36 / 45</td>
+<td>+7.5 (+3.8 to +11.5)</td>
+<td>+6.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>pooled</td>
+<td>89</td>
+<td>0.80</td>
+<td>2</td>
+<td>0</td>
+<td>3</td>
+<td>25553</td>
+<td>54 / 71 / 75 / 84</td>
+<td>19 / 47 / 67 / 86</td>
+<td>+16.2 (+10.0 to +23.0)</td>
+<td>+14.2</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>single</td>
+<td>36</td>
+<td>0.81</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>10369</td>
+<td>23 / 34 / 35 / 40</td>
+<td>7 / 21 / 31 / 41</td>
+<td>+8.0 (+4.8 to +11.2)</td>
+<td>+8.0</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>hidden</td>
+<td>45</td>
+<td>0.77</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+<td>12740</td>
+<td>28 / 37 / 39 / 44</td>
+<td>12 / 26 / 36 / 45</td>
+<td>+7.2 (+3.5 to +11.5)</td>
+<td>+6.2</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>pooled</td>
+<td>81</td>
+<td>0.79</td>
+<td>2</td>
+<td>0</td>
+<td>1</td>
+<td>23108</td>
+<td>51 / 71 / 74 / 84</td>
+<td>19 / 47 / 67 / 86</td>
+<td>+15.2 (+9.2 to +21.8)</td>
+<td>+14.2</td>
+<td>-2.0 (-5.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>single</td>
+<td>17</td>
+<td>0.88</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>3262</td>
+<td>9 / 27 / 32 / 41</td>
+<td>7 / 21 / 31 / 41</td>
+<td>+2.2 (+1.0 to +3.5)</td>
+<td>+2.2</td>
+<td>+0.0 (+0.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>hidden</td>
+<td>10</td>
+<td>0.80</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>2259</td>
+<td>12 / 28 / 37 / 44</td>
+<td>12 / 26 / 36 / 45</td>
+<td>+0.5 (-0.5 to +1.5)</td>
+<td>+0.5</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>pooled</td>
+<td>27</td>
+<td>0.85</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>5521</td>
+<td>21 / 55 / 69 / 85</td>
+<td>19 / 47 / 67 / 86</td>
+<td>+2.7 (+1.2 to +4.3)</td>
+<td>+2.8</td>
+<td>-1.0 (-3.0 to +0.0)</td>
+</tr>
+</tbody>
+</table></div>
+<h3>A4. Trials not settled at the limit; extension E</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Arm</th>
+<th>Reached limit</th>
+<th>Not settled</th>
+<th>Of these solved</th>
+<th>Last edit &lt; D before limit (editing)</th>
+<th>Quiet &gt;= D but not fired (k or test)</th>
+<th>No edit at all</th>
+<th>E = banked s / not settled</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D120 k1</td>
+<td>single</td>
+<td>17</td>
+<td>10</td>
+<td>1</td>
+<td>1</td>
+<td>3</td>
+<td>6</td>
+<td>1183</td>
+</tr>
+<tr>
+<td>D120 k1</td>
+<td>hidden</td>
+<td>19</td>
+<td>6</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+<td>4</td>
+<td>2370</td>
+</tr>
+<tr>
+<td>D120 k1</td>
+<td>pooled</td>
+<td>36</td>
+<td>16</td>
+<td>2</td>
+<td>2</td>
+<td>4</td>
+<td>10</td>
+<td>1628</td>
+</tr>
+<tr>
+<td>D120 k2</td>
+<td>single</td>
+<td>17</td>
+<td>10</td>
+<td>1</td>
+<td>1</td>
+<td>3</td>
+<td>6</td>
+<td>1171</td>
+</tr>
+<tr>
+<td>D120 k2</td>
+<td>hidden</td>
+<td>19</td>
+<td>6</td>
+<td>1</td>
+<td>1</td>
+<td>1</td>
+<td>4</td>
+<td>2321</td>
+</tr>
+<tr>
+<td>D120 k2</td>
+<td>pooled</td>
+<td>36</td>
+<td>16</td>
+<td>2</td>
+<td>2</td>
+<td>4</td>
+<td>10</td>
+<td>1602</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>single</td>
+<td>17</td>
+<td>13</td>
+<td>3</td>
+<td>1</td>
+<td>6</td>
+<td>6</td>
+<td>908</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>hidden</td>
+<td>19</td>
+<td>9</td>
+<td>4</td>
+<td>3</td>
+<td>2</td>
+<td>4</td>
+<td>1527</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>pooled</td>
+<td>36</td>
+<td>22</td>
+<td>7</td>
+<td>4</td>
+<td>8</td>
+<td>10</td>
+<td>1161</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>single</td>
+<td>17</td>
+<td>13</td>
+<td>3</td>
+<td>1</td>
+<td>6</td>
+<td>6</td>
+<td>798</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>hidden</td>
+<td>19</td>
+<td>9</td>
+<td>4</td>
+<td>4</td>
+<td>1</td>
+<td>4</td>
+<td>1416</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>pooled</td>
+<td>36</td>
+<td>22</td>
+<td>7</td>
+<td>5</td>
+<td>7</td>
+<td>10</td>
+<td>1050</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>single</td>
+<td>17</td>
+<td>15</td>
+<td>4</td>
+<td>3</td>
+<td>6</td>
+<td>6</td>
+<td>217</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>hidden</td>
+<td>19</td>
+<td>17</td>
+<td>7</td>
+<td>5</td>
+<td>8</td>
+<td>4</td>
+<td>133</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>pooled</td>
+<td>36</td>
+<td>32</td>
+<td>11</td>
+<td>8</td>
+<td>14</td>
+<td>10</td>
+<td>173</td>
+</tr>
+</tbody>
+</table></div>
+<h3>A5. Batch 7 hold-out: settle point followed by an edit</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Set</th>
+<th>Trials</th>
+<th>Solved</th>
+<th>Fired</th>
+<th>No later edit: solved (deliverable = final)</th>
+<th>Edit after settle</th>
+<th>Of these final solved (possible loss)</th>
+<th>Banked s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D120 k1</td>
+<td>single1200</td>
+<td>60</td>
+<td>48</td>
+<td>50</td>
+<td>28 of 36</td>
+<td>14</td>
+<td>12 of 14</td>
+<td>15014</td>
+</tr>
+<tr>
+<td>D120 k1</td>
+<td>single900</td>
+<td>60</td>
+<td>46</td>
+<td>52</td>
+<td>30 of 43</td>
+<td>9</td>
+<td>9 of 9</td>
+<td>13622</td>
+</tr>
+<tr>
+<td>D120 k2</td>
+<td>single1200</td>
+<td>60</td>
+<td>48</td>
+<td>50</td>
+<td>28 of 36</td>
+<td>14</td>
+<td>12 of 14</td>
+<td>14871</td>
+</tr>
+<tr>
+<td>D120 k2</td>
+<td>single900</td>
+<td>60</td>
+<td>46</td>
+<td>52</td>
+<td>30 of 43</td>
+<td>9</td>
+<td>9 of 9</td>
+<td>13392</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>single1200</td>
+<td>60</td>
+<td>48</td>
+<td>51</td>
+<td>30 of 38</td>
+<td>13</td>
+<td>11 of 13</td>
+<td>14464</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>single900</td>
+<td>60</td>
+<td>46</td>
+<td>53</td>
+<td>30 of 43</td>
+<td>10</td>
+<td>10 of 10</td>
+<td>13357</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>single1200</td>
+<td>60</td>
+<td>48</td>
+<td>49</td>
+<td>29 of 37</td>
+<td>12</td>
+<td>10 of 12</td>
+<td>13717</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>single900</td>
+<td>60</td>
+<td>46</td>
+<td>52</td>
+<td>30 of 43</td>
+<td>9</td>
+<td>9 of 9</td>
+<td>12318</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>single1200</td>
+<td>60</td>
+<td>48</td>
+<td>18</td>
+<td>13 of 15</td>
+<td>3</td>
+<td>3 of 3</td>
+<td>3749</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>single900</td>
+<td>60</td>
+<td>46</td>
+<td>15</td>
+<td>10 of 13</td>
+<td>2</td>
+<td>2 of 2</td>
+<td>2022</td>
+</tr>
+</tbody>
+</table></div>
+<h3>A6. 8a: settle point followed by an edit (same measure, for comparison)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Arm</th>
+<th>Fired</th>
+<th>Edit after settle</th>
+<th>Final solved</th>
+<th>Settled deliverable passes (known)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D120 k1</td>
+<td>single</td>
+<td>41</td>
+<td>10</td>
+<td>9 of 10</td>
+<td>8 of 10</td>
+</tr>
+<tr>
+<td>D120 k1</td>
+<td>hidden</td>
+<td>49</td>
+<td>11</td>
+<td>11 of 11</td>
+<td>7 of 8</td>
+</tr>
+<tr>
+<td>D120 k2</td>
+<td>single</td>
+<td>41</td>
+<td>10</td>
+<td>9 of 10</td>
+<td>8 of 10</td>
+</tr>
+<tr>
+<td>D120 k2</td>
+<td>hidden</td>
+<td>49</td>
+<td>11</td>
+<td>11 of 11</td>
+<td>7 of 8</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>single</td>
+<td>42</td>
+<td>12</td>
+<td>11 of 12</td>
+<td>9 of 11</td>
+</tr>
+<tr>
+<td>D90 k3</td>
+<td>hidden</td>
+<td>47</td>
+<td>9</td>
+<td>8 of 9</td>
+<td>6 of 7</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>single</td>
+<td>36</td>
+<td>9</td>
+<td>8 of 9</td>
+<td>7 of 9</td>
+</tr>
+<tr>
+<td>D120 k3</td>
+<td>hidden</td>
+<td>45</td>
+<td>8</td>
+<td>8 of 8</td>
+<td>6 of 7</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>single</td>
+<td>17</td>
+<td>3</td>
+<td>3 of 3</td>
+<td>3 of 3</td>
+</tr>
+<tr>
+<td>D180 k3 +test</td>
+<td>hidden</td>
+<td>10</td>
+<td>2</td>
+<td>2 of 2</td>
+<td>1 of 2</td>
+</tr>
+</tbody>
+</table></div>
+</main></body></html>

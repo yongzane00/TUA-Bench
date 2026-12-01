@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batch 10 report: live H16 Settle (rule D120 k1), terminus-2 + qwen3.8, 20 dev tasks</title><style>
+:root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --head:#f6f8fa; --code:#eff2f5; --link:#0969da; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630; --link:#4493f8; } }
+:root[data-theme="dark"] { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630;
+  --link:#4493f8; }
+body { background:var(--bg); color:var(--fg); margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:960px; margin:0 auto; padding:24px 16px 64px; }
+h1 { font-size:1.7em; border-bottom:1px solid var(--line); padding-bottom:.3em; }
+h2 { font-size:1.35em; border-bottom:1px solid var(--line); padding-bottom:.2em; margin-top:1.8em; }
+h3 { font-size:1.1em; margin-top:1.4em; }
+a { color:var(--link); }
+nav { font-size:.9em; color:var(--muted); margin-bottom:8px; }
+.table-wrap { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; font-size:.92em; }
+th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+th { background:var(--head); }
+td:not(:first-child) { font-variant-numeric:tabular-nums; }
+code { background:var(--code); padding:.1em .35em; border-radius:4px; font-size:.88em; }
+pre { background:var(--code); padding:12px; border-radius:6px; overflow-x:auto; line-height:1.35; }
+pre code { padding:0; background:none; }
+</style></head>
+<body><main><nav><a href="index.html">All reports</a></nav>
+<h1>Batch 10 report: live H16 Settle (rule D120 k1), terminus-2 + qwen3.8, 20 dev tasks</h1>
+<p>Config <code>qwen38-flash-next/swe-dev-settle-live-time1200-rounds2</code>; rounds (finished job folders): 2 (2026-12-01__06-19-17, 2026-12-01__07-28-29); 40 trials on 20 tasks; trial errors 0.</p>
+<h2>1. Frozen pass rules</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Value</th>
+<th>Pass rule</th>
+<th>Pass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Solved at the end</td>
+<td>29 of 40</td>
+<td>within +-5 of 26.7 (8a simulated T 40 of 60 x 40/60)</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>2. Settled-pass rate (solved / settle-stopped)</td>
+<td>28 of 32 (0.88)</td>
+<td>0.68 to 0.88 (8a simulated: 32 of 41)</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>3. P95 delivery lateness of settle stops (loop end - settle time)</td>
+<td>0.2 s (32 of 32 stops measured)</td>
+<td>5 s or less</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>4. Settle stops with a foreground process left (or no listing)</td>
+<td>0 of 32</td>
+<td>0</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Decision: live Settle behaves as simulated (all four pass).</strong></p>
+<h2>2. Stops and timing</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ended by: settle / own done / time</td>
+<td>32 / 1 / 7</td>
+</tr>
+<tr>
+<td>Settle time s, median / P95 / max</td>
+<td>372.2 / 904.3 / 1038.1</td>
+</tr>
+<tr>
+<td>Lateness s (loop end - settle), median / P95 / max</td>
+<td>0.0 / 0.2 / 1.0</td>
+</tr>
+<tr>
+<td>Cleanup s (Ctrl-C, listing, saved diff), median / P95 / max</td>
+<td>1.5 / 3.0 / 3.7</td>
+</tr>
+<tr>
+<td>End of the trial - settle time (incl. cleanup), median / P95 / max</td>
+<td>1.6 / 3.2 / 4.1</td>
+</tr>
+<tr>
+<td>Settle stops with background jobs left running (by design)</td>
+<td>0 of 32</td>
+</tr>
+<tr>
+<td>Turn snapshot calls; timeouts; errors</td>
+<td>330; 0; 0</td>
+</tr>
+</tbody>
+</table></div>
+<h2>3. Descriptive: D(t), AUC and stream-seconds against batch 8a single (D120 k1)</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>D(300)</th>
+<th>D(600)</th>
+<th>D(900)</th>
+<th>D(1200)</th>
+<th>AUC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Batch 10, live T</td>
+<td>15 of 40</td>
+<td>21 of 40</td>
+<td>26 of 40</td>
+<td>29 of 40</td>
+<td>22.8</td>
+</tr>
+<tr>
+<td>8a single as run (C), x 40/60</td>
+<td>4.7</td>
+<td>14.0</td>
+<td>20.7</td>
+<td>27.3</td>
+<td>16.7</td>
+</tr>
+<tr>
+<td>8a single simulated T, x 40/60</td>
+<td>16.0</td>
+<td>23.3</td>
+<td>24.0</td>
+<td>26.7</td>
+<td>22.5</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>
+<p>AUC, live T - 8a C: +6.1 (+2.8 to +9.3) per 40; live T - 8a simulated T: +0.3 (-3.1 to +3.8) per 40 (paired bootstrap over the 20 tasks, 4000 resamples, seed 0; different runs, descriptive).</p>
+</li>
+<li>
+<p>Stream-seconds: live T 23777 s; 8a single as run 29837 s and simulated T 21948 s (x 40/60); live T / 8a C = 0.80.</p>
+</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Solved</th>
+<th>Settle stops</th>
+<th>Ends (s)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>django__django-10880</td>
+<td>2 of 2</td>
+<td>2</td>
+<td>287, 374</td>
+</tr>
+<tr>
+<td>django__django-10914</td>
+<td>2 of 2</td>
+<td>2</td>
+<td>783, 1040</td>
+</tr>
+<tr>
+<td>django__django-10973</td>
+<td>1 of 2</td>
+<td>1</td>
+<td>877, 1202</td>
+</tr>
+<tr>
+<td>django__django-10999</td>
+<td>0 of 2</td>
+<td>1</td>
+<td>690, 340</td>
+</tr>
+<tr>
+<td>django__django-11066</td>
+<td>2 of 2</td>
+<td>2</td>
+<td>177, 208</td>
+</tr>
+<tr>
+<td>django__django-11087</td>
+<td>0 of 2</td>
+<td>0</td>
+<td>1201, 1202</td>
+</tr>
+<tr>
+<td>django__django-11095</td>
+<td>2 of 2</td>
+<td>2</td>
+<td>430, 815</td>
+</tr>
+<tr>
+<td>django__django-11099</td>
+<td>2 of 2</td>
+<td>2</td>
+<td>222, 179</td>
+</tr>
+<tr>
+<td>django__django-11119</td>
+<td>2 of 2</td>
+<td>2</td>
+<td>217, 274</td>
+</tr>
+<tr>
+<td>django__django-11133</td>
+<td>2 of 2</td>
+<td>2</td>
+<td>232, 253</td>
+</tr>
+<tr>
+<td>django__django-11141</td>
+<td>0 of 2</td>
+<td>1</td>
+<td>906, 1201</td>
+</tr>
+<tr>
+<td>django__django-11149</td>
+<td>1 of 2</td>
+<td>0</td>
+<td>1201, 1203</td>
+</tr>
+<tr>
+<td>django__django-11163</td>
+<td>2 of 2</td>
+<td>2</td>
+<td>180, 186</td>
+</tr>
+<tr>
+<td>django__django-11179</td>
+<td>2 of 2</td>
+<td>2</td>
+<td>238, 248</td>
+</tr>
+<tr>
+<td>django__django-11206</td>
+<td>2 of 2</td>
+<td>2</td>
+<td>576, 755</td>
+</tr>
+<tr>
+<td>django__django-11211</td>
+<td>1 of 2</td>
+<td>1</td>
+<td>1001, 1201</td>
+</tr>
+<tr>
+<td>django__django-11239</td>
+<td>2 of 2</td>
+<td>2</td>
+<td>368, 864</td>
+</tr>
+<tr>
+<td>django__django-11265</td>
+<td>0 of 2</td>
+<td>2</td>
+<td>702, 452</td>
+</tr>
+<tr>
+<td>django__django-11276</td>
+<td>2 of 2</td>
+<td>2</td>
+<td>591, 538</td>
+</tr>
+<tr>
+<td>django__django-9296</td>
+<td>2 of 2</td>
+<td>2</td>
+<td>217, 209</td>
+</tr>
+</tbody>
+</table></div>
+</main></body></html>

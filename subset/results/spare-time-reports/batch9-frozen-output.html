@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batch 9 report: H16 Settle simulated from per-turn snapshots (rule D120 k1)</title><style>
+:root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --head:#f6f8fa; --code:#eff2f5; --link:#0969da; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630; --link:#4493f8; } }
+:root[data-theme="dark"] { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630;
+  --link:#4493f8; }
+body { background:var(--bg); color:var(--fg); margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:960px; margin:0 auto; padding:24px 16px 64px; }
+h1 { font-size:1.7em; border-bottom:1px solid var(--line); padding-bottom:.3em; }
+h2 { font-size:1.35em; border-bottom:1px solid var(--line); padding-bottom:.2em; margin-top:1.8em; }
+h3 { font-size:1.1em; margin-top:1.4em; }
+a { color:var(--link); }
+nav { font-size:.9em; color:var(--muted); margin-bottom:8px; }
+.table-wrap { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; font-size:.92em; }
+th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+th { background:var(--head); }
+td:not(:first-child) { font-variant-numeric:tabular-nums; }
+code { background:var(--code); padding:.1em .35em; border-radius:4px; font-size:.88em; }
+pre { background:var(--code); padding:12px; border-radius:6px; overflow-x:auto; line-height:1.35; }
+pre code { padding:0; background:none; }
+</style></head>
+<body><main><nav><a href="index.html">All reports</a></nav>
+<h1>Batch 9 report: H16 Settle simulated from per-turn snapshots (rule D120 k1)</h1>
+<p>Config <code>qwen38-flash-next/swe-fresh-single-turnsnap-time1200-rounds2</code>; rounds (finished job folders): 2 (2026-11-30__20-48-36, 2026-12-01__00-58-24); 118 trials on 59 tasks; trial errors 0; times 300, 600, 900, 1200 s.</p>
+<h2>1. Primary metrics (frozen)</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Value</th>
+<th>Pass rule</th>
+<th>Pass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Losses: settled diff fails, final solved</td>
+<td>2 of 118</td>
+<td>4 or fewer</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>2. Delivered AUC T - C (95% CI)</td>
+<td>+23.8 (+17.8 to +29.8) per 118; +12.1 (+9.0 to +15.1) per 60</td>
+<td>lower bound above 0</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>3. Stream-seconds T vs C</td>
+<td>61886 s vs 98624 s (T / C = 0.63)</td>
+<td>T at most 0.80 x C</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Decision: Settle confirmed.</strong></p>
+<p>Room test for Design 5 (reported, not a test of Settle): unsettled and unsolved 11 of 118 (needs 24 of 118); mixed tasks (solved in some rounds, not all) 8 of 59 (needs 8 of 59): <strong>Design 5 is not worth running</strong>.</p>
+<h2>2. D(t): solved and ended by t + 10 s (x of n)</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>D(300)</th>
+<th>D(600)</th>
+<th>D(900)</th>
+<th>D(1200)</th>
+<th>AUC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C (as run)</td>
+<td>9</td>
+<td>30</td>
+<td>55</td>
+<td>94</td>
+<td>47.0</td>
+</tr>
+<tr>
+<td>T (settle D120 k1)</td>
+<td>37</td>
+<td>69</td>
+<td>84</td>
+<td>93</td>
+<td>70.8</td>
+</tr>
+</tbody>
+</table></div>
+<h2>3. Secondary metrics (frozen)</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Settled diff passes, given the final is solved</td>
+<td>86 of 88 (0.98; target 0.90 or more)</td>
+</tr>
+<tr>
+<td>Solved at the end, T - C (95% CI)</td>
+<td>-1.0 (-6.0 to +3.0) per 118; -0.5 (-3.1 to +1.5) per 60 (lower bound above -3 per 60 wanted)</td>
+</tr>
+<tr>
+<td>Settled (fired)</td>
+<td>101 of 118</td>
+</tr>
+<tr>
+<td>Gains (settled diff passes, final fails)</td>
+<td>1 of 118</td>
+</tr>
+<tr>
+<td>Settled, then the normalised diff changed again</td>
+<td>17 of 101</td>
+</tr>
+<tr>
+<td>Settle deliverable graded: in a container / same as the final state / missing</td>
+<td>39 / 62 / 0</td>
+</tr>
+<tr>
+<td>Settle deliverables that did not apply</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p>Losses: django__django-14493__GHhKfQa (settled 215 s, ended 932 s), django__django-14493__DuxPoB9 (settled 276 s, ended 1160 s)</p>
+<p>Gains: django__django-14053__UGcDmVV (settled 695 s)</p>
+<h3>V(t) of C: anytime value with the fixed-time snapshots (as batch 8a)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>V(300)</th>
+<th>V(600)</th>
+<th>V(900)</th>
+<th>V(1200)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>61 of 118</td>
+<td>79 of 118</td>
+<td>93 of 118</td>
+<td>94 of 118</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>t</th>
+<th>Running at t + 10 s</th>
+<th>Graded 1</th>
+<th>Graded 0</th>
+<th>Empty</th>
+<th>Apply failed</th>
+<th>Missing</th>
+<th>Regressions (1, final &lt; 1)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>300</td>
+<td>109</td>
+<td>52</td>
+<td>12</td>
+<td>45</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>600</td>
+<td>85</td>
+<td>49</td>
+<td>11</td>
+<td>24</td>
+<td>1</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td>900</td>
+<td>57</td>
+<td>38</td>
+<td>6</td>
+<td>13</td>
+<td>0</td>
+<td>0</td>
+<td>1</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Unsolved trials of C, by cause</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Cause</th>
+<th>Trials</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>infrastructure error</td>
+<td>0 of 24</td>
+</tr>
+<tr>
+<td>wrong done (ended by its own done)</td>
+<td>13 of 24</td>
+</tr>
+<tr>
+<td>never edited (empty normalised diff), reached the limit</td>
+<td>6 of 24</td>
+</tr>
+<tr>
+<td>still editing at the limit (last change less than D before the end)</td>
+<td>1 of 24</td>
+</tr>
+<tr>
+<td>settled wrong and ran to the limit</td>
+<td>2 of 24</td>
+</tr>
+<tr>
+<td>settled right, then broke it (gain)</td>
+<td>1 of 24</td>
+</tr>
+<tr>
+<td>other</td>
+<td>1 of 24</td>
+</tr>
+</tbody>
+</table></div>
+<p>Other: django__django-15098__TusQDbx</p>
+<p>Unsettled and unsolved: 11 of 118. Mixed tasks: 8 of 59.</p>
+<h3>Host OOM stalls in the run window</h3>
+<ul>
+<li>Window 2026-11-30 20:48:41 to 2026-12-01 04:53:10: no <code>invoked oom-killer</code> line in the kernel log.</li>
+</ul>
+<h3>Per-turn snapshot overhead</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trials with turn snapshots</td>
+<td>118 of 118</td>
+</tr>
+<tr>
+<td>Calls; files written</td>
+<td>1855; 234</td>
+</tr>
+<tr>
+<td>Timeouts; errors</td>
+<td>2; 0</td>
+</tr>
+<tr>
+<td>Trials with a timeout</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Call s, median / P95 / max</td>
+<td>0.2 / 1.0 / 21.6</td>
+</tr>
+<tr>
+<td>Seconds per trial, median / P95 / max</td>
+<td>4.7 / 9.8 / 79.9</td>
+</tr>
+<tr>
+<td>All calls vs all stream-seconds of C</td>
+<td>678 s of 98624 s</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Cross-check: keystroke classifier (settle_offline) vs the exact settle point</h3>
+<p>| Both fired | Exact only | Classifier only | Neither | |s classifier - s exact|, median / max |
+|---|---|---|---|---|
+| 100 | 1 | 0 | 17 | 0.0 / 187.9 |</p>
+</main></body></html>

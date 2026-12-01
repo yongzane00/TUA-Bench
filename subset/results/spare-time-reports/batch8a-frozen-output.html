@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batch 8a report (anytime value)</title><style>
+:root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --head:#f6f8fa; --code:#eff2f5; --link:#0969da; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630; --link:#4493f8; } }
+:root[data-theme="dark"] { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630;
+  --link:#4493f8; }
+body { background:var(--bg); color:var(--fg); margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:960px; margin:0 auto; padding:24px 16px 64px; }
+h1 { font-size:1.7em; border-bottom:1px solid var(--line); padding-bottom:.3em; }
+h2 { font-size:1.35em; border-bottom:1px solid var(--line); padding-bottom:.2em; margin-top:1.8em; }
+h3 { font-size:1.1em; margin-top:1.4em; }
+a { color:var(--link); }
+nav { font-size:.9em; color:var(--muted); margin-bottom:8px; }
+.table-wrap { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; font-size:.92em; }
+th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+th { background:var(--head); }
+td:not(:first-child) { font-variant-numeric:tabular-nums; }
+code { background:var(--code); padding:.1em .35em; border-radius:4px; font-size:.88em; }
+pre { background:var(--code); padding:12px; border-radius:6px; overflow-x:auto; line-height:1.35; }
+pre code { padding:0; background:none; }
+</style></head>
+<body><main><nav><a href="index.html">All reports</a></nav>
+<h1>Batch 8a report (anytime value)</h1>
+<p>Rounds: single 3 (60 trials), hidden 3 (60 trials)</p>
+<h2>1. V(t): solved by t, counting graded snapshots of running trials (x of n)</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>Trials</th>
+<th>V(300)</th>
+<th>V(600)</th>
+<th>V(900)</th>
+<th>V(1200)</th>
+<th>AUC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>single</td>
+<td>60</td>
+<td>31</td>
+<td>38</td>
+<td>40</td>
+<td>41</td>
+<td>37.5</td>
+</tr>
+<tr>
+<td>hidden</td>
+<td>60</td>
+<td>36</td>
+<td>39</td>
+<td>41</td>
+<td>45</td>
+<td>40.2</td>
+</tr>
+<tr>
+<td>single600 (batch 7)</td>
+<td>60</td>
+<td>-</td>
+<td>41</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+</tr>
+</tbody>
+</table></div>
+<h2>2. Comparisons (difference of x of 60, 95% CI)</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Comparison</th>
+<th>Difference (95% CI)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AUC hidden - single</td>
+<td>+2.7 (-2.3 to +8.2)</td>
+</tr>
+<tr>
+<td>V(300) hidden - single</td>
+<td>+5.0 (+0.0 to +11.0)</td>
+</tr>
+<tr>
+<td>V(600) hidden - single</td>
+<td>+1.0 (-7.0 to +9.0)</td>
+</tr>
+<tr>
+<td>V(900) hidden - single</td>
+<td>+1.0 (-4.0 to +6.0)</td>
+</tr>
+<tr>
+<td>V(1200) hidden - single</td>
+<td>+4.0 (-2.0 to +11.0)</td>
+</tr>
+</tbody>
+</table></div>
+<h2>3. Frozen decision</h2>
+<ul>
+<li>single-snap graded V(600) = 38 of 60 (reference: batch 7 single600 41 of 60): no pacing: skip 8b (lead: snapshots as interruptibility, deliver then improve)</li>
+<li>hidden AUC - single AUC = +2.7: below 3</li>
+</ul>
+<h2>4. Declaration-only profile (ended by a confirmed done by t + 10 s with reward 1)</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>by 300 s</th>
+<th>by 600 s</th>
+<th>by 900 s</th>
+<th>by 1200 s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>single</td>
+<td>7</td>
+<td>21</td>
+<td>31</td>
+<td>36</td>
+</tr>
+<tr>
+<td>hidden</td>
+<td>12</td>
+<td>26</td>
+<td>36</td>
+<td>36</td>
+</tr>
+<tr>
+<td>single600 (batch 7)</td>
+<td>10</td>
+<td>32</td>
+<td>32</td>
+<td>32</td>
+</tr>
+</tbody>
+</table></div>
+<h2>5. Snapshots: graded outcome of trials still running, regressions</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>t</th>
+<th>Running</th>
+<th>Graded 1</th>
+<th>Graded 0</th>
+<th>Empty</th>
+<th>Apply failed</th>
+<th>Missing</th>
+<th>Regressions (1, final &lt; 1)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>single</td>
+<td>300</td>
+<td>51</td>
+<td>24</td>
+<td>3</td>
+<td>24</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>single</td>
+<td>600</td>
+<td>34</td>
+<td>17</td>
+<td>5</td>
+<td>12</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>single</td>
+<td>900</td>
+<td>24</td>
+<td>9</td>
+<td>6</td>
+<td>9</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>hidden</td>
+<td>300</td>
+<td>45</td>
+<td>24</td>
+<td>5</td>
+<td>16</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>hidden</td>
+<td>600</td>
+<td>29</td>
+<td>13</td>
+<td>5</td>
+<td>11</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>hidden</td>
+<td>900</td>
+<td>19</td>
+<td>5</td>
+<td>5</td>
+<td>9</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<h2>6. Mechanics: snapshot calls, dones, lateness</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>Snapshot calls</th>
+<th>Errors</th>
+<th>Cancelled</th>
+<th>Lateness s, median / P95 / max</th>
+<th>Call s, median / P95 / max</th>
+<th>Wrong dones</th>
+<th>Reached limit</th>
+<th>Delivery lateness s, median / P95 / max</th>
+<th>Trial errors</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>single</td>
+<td>112</td>
+<td>0</td>
+<td>1</td>
+<td>0.0 / 0.7 / 162.4</td>
+<td>1.0 / 4.3 / 10.2</td>
+<td>7 of 43</td>
+<td>17</td>
+<td>1.6 / 5.4 / 8.8</td>
+<td>0</td>
+</tr>
+<tr>
+<td>hidden</td>
+<td>94</td>
+<td>0</td>
+<td>0</td>
+<td>0.0 / 0.6 / 105.7</td>
+<td>1.0 / 6.0 / 45.3</td>
+<td>5 of 41</td>
+<td>19</td>
+<td>2.1 / 6.7 / 25.8</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+</main></body></html>

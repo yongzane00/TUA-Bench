@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batch 8a report: how much a 1200 s attempt has delivered at each moment</title><style>
+:root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --head:#f6f8fa; --code:#eff2f5; --link:#0969da; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630; --link:#4493f8; } }
+:root[data-theme="dark"] { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630;
+  --link:#4493f8; }
+body { background:var(--bg); color:var(--fg); margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:960px; margin:0 auto; padding:24px 16px 64px; }
+h1 { font-size:1.7em; border-bottom:1px solid var(--line); padding-bottom:.3em; }
+h2 { font-size:1.35em; border-bottom:1px solid var(--line); padding-bottom:.2em; margin-top:1.8em; }
+h3 { font-size:1.1em; margin-top:1.4em; }
+a { color:var(--link); }
+nav { font-size:.9em; color:var(--muted); margin-bottom:8px; }
+.table-wrap { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; font-size:.92em; }
+th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+th { background:var(--head); }
+td:not(:first-child) { font-variant-numeric:tabular-nums; }
+code { background:var(--code); padding:.1em .35em; border-radius:4px; font-size:.88em; }
+pre { background:var(--code); padding:12px; border-radius:6px; overflow-x:auto; line-height:1.35; }
+pre code { padding:0; background:none; }
+</style></head>
+<body><main><nav><a href="index.html">All reports</a></nav>
+<h1>Batch 8a report: how much a 1200 s attempt has delivered at each moment</h1>
+<p>Date: 2026-11-30. Study: spare time into better results (<code>subset/results/spare-time-log.md</code>).
+Frozen analysis plan: <code>subset/results/analysis-plan.md</code>, section "Batch 8a" (written before any trial).
+Harbor: branch <code>time-aware-plugin</code>, commit <code>eb168f83</code> (v27). Scripts: <code>subset/tools/grade_snapshots.py</code>,
+<code>subset/tools/anytime_report.py 8a</code> (its output: <a href="batch8a-frozen-output.html"><code>batch8a-frozen-output.md</code></a>). Previous report: <a href="batch7-race.html"><code>batch7-race.md</code></a>.</p>
+<h2>1. Problem</h2>
+<p>Batch 7 found that the agent ends sooner when it is told a shorter budget:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Batch 7 arm</th>
+<th>Solved and ended by 600 s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>told 600 s</td>
+<td>41 of 60</td>
+</tr>
+<tr>
+<td>told 1200 s</td>
+<td>27 of 60</td>
+</tr>
+</tbody>
+</table></div>
+<p>There are two explanations for this:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Explanation</th>
+<th>What it predicts for the 1200 s arm at 600 s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A. The agent works to its deadline (Parkinson's law): with more time, it is slower to reach a fix</td>
+<td>Few correct fixes on disk at 600 s</td>
+</tr>
+<tr>
+<td>B. The agent reaches a fix at the same speed, but it is slower to declare "done"</td>
+<td>Many correct fixes on disk at 600 s, not yet declared</td>
+</tr>
+</tbody>
+</table></div>
+<p>Under A, a harness can gain by telling a short deadline first and extending it later (the "contract", batch 8b).
+Under B, that lever does nothing, and the spare time is the time between "fix exists" and "done".</p>
+<h2>2. Method</h2>
+<h3>2.1 Measurement: snapshots</h3>
+<p>The agent itself is unchanged. While it runs, the harness saves the repository state at 300, 600 and 900 s of the
+budget clock: <code>git diff --binary</code> plus new non-test files under 1 MB, to <code>agent/snapshot-&lt;t&gt;.diff</code>. The agent does
+not see this, and its loop does not wait for it. After the runs, each snapshot is applied in a fresh task container
+(agent <code>apply_diff</code>) and graded by the task's own tests.</p>
+<p><strong>Anytime value V(t)</strong>: the number of trials that a person who stopped every trial at time t would have solved.</p>
+<ul>
+<li>A trial that ended by t + 10 s counts with its final reward.</li>
+<li>A trial still running at t counts 1 if its snapshot at t passes the tests.</li>
+<li>At 1200 s every trial counts with its final reward.</li>
+<li>AUC is the mean of V(300), V(600), V(900) and V(1200).</li>
+</ul>
+<h3>2.2 Design</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model</td>
+<td>qwen3.8-flash-next on a self-hosted vLLM server, which served only this study</td>
+</tr>
+<tr>
+<td>Tasks</td>
+<td>The same 20 Django dev tasks as batch 7</td>
+</tr>
+<tr>
+<td>Arms</td>
+<td>single-snap: H7, clock shown, 1200 s. hidden-snap: same stop at 1200 s, nothing shown</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>3 rounds x 20 tasks x 2 arms = 120 trials; 4 model streams; each round after 10 quiet minutes</td>
+</tr>
+<tr>
+<td>Reference</td>
+<td>Batch 7 single600: 41 of 60 at 600 s</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.3 Decision rule (frozen)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>single-snap V(600)</th>
+<th>Meaning</th>
+<th>Next step</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>35 or less</td>
+<td>Explanation A (pacing in the work)</td>
+<td>Run 8b (contract)</td>
+</tr>
+<tr>
+<td>36 or 37</td>
+<td>Unclear</td>
+<td>Run 8b</td>
+</tr>
+<tr>
+<td>38 or more</td>
+<td>No pacing in the work</td>
+<td>Skip 8b; new lead: snapshots as interruptibility, "deliver then improve"</td>
+</tr>
+</tbody>
+</table></div>
+<p>Comparison hidden minus single: paired bootstrap over the 20 tasks, 4000 resamples, seed 0, 95% interval.</p>
+<h2>3. Findings</h2>
+<p>All 120 trials ran with 0 trial errors. 206 snapshots were taken: 0 failed, 0 missing, 0 failed to apply.</p>
+<h3>3.1 Primary result</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>V(300)</th>
+<th>V(600)</th>
+<th>V(900)</th>
+<th>V(1200)</th>
+<th>AUC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>single-snap (shown)</td>
+<td>31</td>
+<td>38</td>
+<td>40</td>
+<td>41</td>
+<td>37.5</td>
+</tr>
+<tr>
+<td>hidden-snap</td>
+<td>36</td>
+<td>39</td>
+<td>41</td>
+<td>45</td>
+<td>40.2</td>
+</tr>
+<tr>
+<td>batch 7 single600 (told 600 s)</td>
+<td>-</td>
+<td>41</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Verdict by the frozen rule: no pacing in the work (V(600) = 38). Batch 8b is skipped.</strong> The 1200 s attempt has
+38 of 60 solved at 600 s if it is stopped there; the 600 s attempt had 41. The difference of 3 is inside the noise.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Comparison, hidden - single</th>
+<th>Difference of 60 (95% CI)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AUC</td>
+<td>+2.7 (-2.3 to +8.2)</td>
+</tr>
+<tr>
+<td>V(300)</td>
+<td>+5 (0 to +11)</td>
+</tr>
+<tr>
+<td>V(600)</td>
+<td>+1 (-7 to +9)</td>
+</tr>
+<tr>
+<td>V(900)</td>
+<td>+1 (-4 to +6)</td>
+</tr>
+<tr>
+<td>V(1200)</td>
+<td>+4 (-2 to +11)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The hidden arm is not worse here at any time point. No difference is clear of the noise.</p>
+<h3>3.2 The fix exists long before the agent says "done"</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Time t</th>
+<th>Declared "done" and solved by t (single)</th>
+<th>V(t), including undeclared fixes on disk (single)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>300 s</td>
+<td>7</td>
+<td>31</td>
+</tr>
+<tr>
+<td>600 s</td>
+<td>21</td>
+<td>38</td>
+</tr>
+<tr>
+<td>900 s</td>
+<td>31</td>
+<td>40</td>
+</tr>
+<tr>
+<td>1200 s</td>
+<td>36</td>
+<td>41</td>
+</tr>
+</tbody>
+</table></div>
+<p>At 300 s, 24 trials in each arm were still running with a correct fix already on disk.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm, t</th>
+<th>Running</th>
+<th>Snapshot passes</th>
+<th>Then ended by "done" / by the limit</th>
+<th>Final solved</th>
+<th>Median time from t to the end</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>single, 300 s</td>
+<td>51</td>
+<td>24</td>
+<td>22 / 2</td>
+<td>24</td>
+<td>300 s</td>
+</tr>
+<tr>
+<td>single, 600 s</td>
+<td>34</td>
+<td>17</td>
+<td>14 / 3</td>
+<td>17</td>
+<td>259 s</td>
+</tr>
+<tr>
+<td>hidden, 300 s</td>
+<td>45</td>
+<td>24</td>
+<td>23 / 1</td>
+<td>24</td>
+<td>290 s</td>
+</tr>
+<tr>
+<td>hidden, 600 s</td>
+<td>29</td>
+<td>13</td>
+<td>9 / 4</td>
+<td>13</td>
+<td>180 s</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Regressions: 0.</strong> No trial with a passing snapshot ended unsolved.</li>
+<li>So the time after the fix was spent on checks (re-running tests, reading the diff). In these trials, that time did
+  not change the outcome.</li>
+<li>This explains batch 7: a shorter announced budget makes the agent declare sooner. It does not make it fix sooner.</li>
+</ul>
+<h3>3.3 Run-to-run noise</h3>
+<p>single-snap has the same settings as batch 7 single1200, plus snapshots. It solved 41 of 60; batch 7 single1200
+solved 48 of 60.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Task (solved of 3)</th>
+<th>batch 7 single1200</th>
+<th>single-snap</th>
+<th>hidden-snap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>django-11087</td>
+<td>2</td>
+<td>0</td>
+<td>2</td>
+</tr>
+<tr>
+<td>django-11149</td>
+<td>2</td>
+<td>0</td>
+<td>2</td>
+</tr>
+<tr>
+<td>django-11206</td>
+<td>3</td>
+<td>1</td>
+<td>1</td>
+</tr>
+<tr>
+<td>django-10973</td>
+<td>3</td>
+<td>2</td>
+<td>1</td>
+</tr>
+<tr>
+<td>django-11239</td>
+<td>1</td>
+<td>2</td>
+<td>3</td>
+</tr>
+</tbody>
+</table></div>
+<p>The hidden arm, which also takes snapshots, solved 2 of 3 on 11087 and 11149. So the snapshots are not a likely
+cause. A difference of 7 between two runs of one setting is at the edge of the expected noise (about +-6 of 60).</p>
+<h3>3.4 Mechanics</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>single-snap</th>
+<th>hidden-snap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Snapshot calls</td>
+<td>112</td>
+<td>94</td>
+</tr>
+<tr>
+<td>Snapshot start lateness, median / P95 / max</td>
+<td>0.0 / 0.7 / 162.4 s</td>
+<td>0.0 / 0.6 / 105.7 s</td>
+</tr>
+<tr>
+<td>Snapshot call time, median / P95</td>
+<td>1.0 / 4.3 s</td>
+<td>1.0 / 6.0 s</td>
+</tr>
+<tr>
+<td>Wrong "done" declarations</td>
+<td>7 of 43</td>
+<td>5 of 41</td>
+</tr>
+<tr>
+<td>Trials that reached the limit</td>
+<td>17</td>
+<td>19</td>
+</tr>
+<tr>
+<td>Delivery lateness at the limit, median / P95 / max</td>
+<td>1.6 / 5.4 / 8.8 s</td>
+<td>2.1 / 6.7 / 25.8 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three snapshots started 105 to 162 s late, and one hard-deadline delivery was 25.8 s late. Root cause (2026-11-30):
+the WSL host ran out of memory, not a harbor bug.</p>
+<ul>
+<li>The WSL journal shows every process stalled from 18:43:38 to 18:47:22 local time (about 3.7 min). At 18:47:22 the
+  kernel's out-of-memory killer stopped a <code>python</code> process of 20.7 GB in a container that was not a TUA-Bench trial
+  (TUA-Bench trial containers have a 4 GiB cap).</li>
+<li>All 4 late events woke between 18:47:14 and 18:47:23, in two separate harbor processes. An unrelated metrics
+  scraper also has no data for that window.</li>
+<li>So the 4 events measure a host stall, not the harness. Without the stall window, the worst snapshot lateness is
+  9.7 s and every delivery lateness is below 10 s.</li>
+<li>The same host log has 37 out-of-memory kills since 2026-11-01. From now on, each run report checks
+  <code>journalctl | grep oom-killer</code> for its run window.</li>
+<li>The 3 affected snapshot points belong to trials that the stall also delayed. They are kept in the frozen counts.</li>
+</ul>
+<h2>4. Discussion</h2>
+<ol>
+<li><strong>The spare time is the gap between "fix exists" and "done".</strong> By 300 s, 24 of 60 trials have a correct fix, but
+   only 7 have declared it. The agent spends a median of about 300 s more on them. This is not visible in the usual
+   metrics (final reward, time to "done").</li>
+<li><strong>Telling a shorter deadline is not a lever for the work.</strong> It moves the declaration, not the fix. The contract
+   design (8b) would mostly change when the agent says "done", so it was skipped as the frozen rule says.</li>
+<li><strong>Snapshots make the agent interruptible at no cost.</strong> With snapshots, a user who stops at 600 s keeps 38 solved,
+   against 21 from declarations alone. No snapshot regressed. The call takes about 1 s. This is an anytime
+   deliverable in the sense of Dean and Boddy (1988), applied to a coding agent.</li>
+<li><strong>The time after the fix is the resource to reuse.</strong> On a shared server, the about 300 s per fixed trial could go
+   to other trials that have no fix yet. That needs a way to tell, without the hidden tests, that a fix exists. The
+   next design (from the Fable planner) starts from this.</li>
+<li><strong>The clock shown did not help on this set.</strong> hidden-snap is 4 above single-snap at 1200 s (inside noise).
+   Earlier batches found a gain for the shown clock on TUA and with Claude Code; on these 20 Django tasks with
+   terminus-2 the result has varied between runs.</li>
+<li><strong>Limits.</strong>
+   - 20 dev tasks, one model, 3 rounds per arm. Intervals are about +-6 of 60.
+   - The tests grade a snapshot. A real user without the tests cannot see which snapshot is right.
+   - A snapshot taken during a command can catch a half-written file. In this batch that never made a correct fix
+     look wrong at the end (0 regressions), but some "graded 0" snapshots can be half-written files.</li>
+</ol>
+<h2>5. Conclusion</h2>
+<ul>
+<li>The frozen verdict is "no pacing in the work": the 1200 s attempt had 38 of 60 solved at 600 s, against 41 for a
+  600 s attempt. Batch 8b is skipped.</li>
+<li>The agent reaches a correct fix much earlier than it declares it: 24 of 60 trials have a correct fix by 300 s,
+  only 7 have declared it, and they run a median of about 300 s more.</li>
+<li>No trial lost a correct fix after it was on disk (0 regressions).</li>
+<li>Next: a design that detects "fix exists" without the hidden tests, and gives the freed time to trials that have
+  no fix yet. Then fix the late snapshots during long test runs.</li>
+</ul>
+</main></body></html>

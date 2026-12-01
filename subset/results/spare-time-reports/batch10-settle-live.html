@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batch 10 report: a live Settle stop behaves as the simulation predicts</title><style>
+:root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --head:#f6f8fa; --code:#eff2f5; --link:#0969da; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630; --link:#4493f8; } }
+:root[data-theme="dark"] { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630;
+  --link:#4493f8; }
+body { background:var(--bg); color:var(--fg); margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:960px; margin:0 auto; padding:24px 16px 64px; }
+h1 { font-size:1.7em; border-bottom:1px solid var(--line); padding-bottom:.3em; }
+h2 { font-size:1.35em; border-bottom:1px solid var(--line); padding-bottom:.2em; margin-top:1.8em; }
+h3 { font-size:1.1em; margin-top:1.4em; }
+a { color:var(--link); }
+nav { font-size:.9em; color:var(--muted); margin-bottom:8px; }
+.table-wrap { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; font-size:.92em; }
+th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+th { background:var(--head); }
+td:not(:first-child) { font-variant-numeric:tabular-nums; }
+code { background:var(--code); padding:.1em .35em; border-radius:4px; font-size:.88em; }
+pre { background:var(--code); padding:12px; border-radius:6px; overflow-x:auto; line-height:1.35; }
+pre code { padding:0; background:none; }
+</style></head>
+<body><main><nav><a href="index.html">All reports</a></nav>
+<h1>Batch 10 report: a live Settle stop behaves as the simulation predicts</h1>
+<p>Date: 2026-12-01. Study: spare time into better results (<code>subset/results/spare-time-log.md</code>).
+Frozen analysis plan: <code>subset/results/analysis-plan.md</code>, section "Batch 10" (committed before any trial, <code>db2ec68</code>).
+Harbor: branch <code>time-aware-plugin</code>, commit <code>fa439d0f</code> (v29, live <code>settle_stop</code>). Report script:
+<code>subset/tools/settle_live_report.py</code>; its output: <a href="batch10-frozen-output.html"><code>batch10-frozen-output.md</code></a>. Earlier: <a href="batch9-settle-fresh.html"><code>batch9-settle-fresh.md</code></a>.</p>
+<h2>1. Problem</h2>
+<p>Batch 9 confirmed H16 "Settle" on 59 fresh tasks, but its Settle arm was simulated. The model never sees the rule,
+so the attempt is the same as the control up to the stop. A reader can still ask whether a real stop behaves the same:</p>
+<ul>
+<li>Does the stop land on time, even during a long command?</li>
+<li>Does the harness clean up (stop the command, save the diff) without losing the fix?</li>
+<li>Does the solved count match the simulation?</li>
+</ul>
+<h2>2. Method</h2>
+<h3>2.1 Live stop</h3>
+<p>Harbor v29 adds <code>settle_stop</code> to the H7 agent. After each turn it saves the repo diff (as in batch 9). When the
+normalised source diff is non-empty and unchanged for at least 120 s and 1 turn (rule D120 k1, frozen in batch 9),
+the harness stops the attempt with its existing hard-stop path: Ctrl-C, a process listing, the saved diff. The model
+is told nothing.</p>
+<h3>2.2 Design</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Agent, model</td>
+<td>terminus-2 with H7 (shown clock, 1200 s), qwen3.8-flash-next, self-hosted, serving only this study</td>
+</tr>
+<tr>
+<td>Tasks</td>
+<td>The 20 Django dev tasks of batch 8a</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>2 rounds x 20 tasks = 40 trials, 4 at once, quiet start</td>
+</tr>
+<tr>
+<td>Reference</td>
+<td>Batch 8a single-snap arm (same agent and tasks), Settle simulated with the same rule: 40 of 60 solved, 26.7 per 40</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.3 Frozen pass rules</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Pass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Solved at the end</td>
+<td>within +-5 of 26.7 of 40</td>
+</tr>
+<tr>
+<td>2. Settled-pass rate (solved / settle-stopped)</td>
+<td>0.68 to 0.88 (8a simulated: 32 of 41)</td>
+</tr>
+<tr>
+<td>3. P95 delivery lateness of settle stops</td>
+<td>5 s or less</td>
+</tr>
+<tr>
+<td>4. Settle stops that leave a foreground process</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p>All four pass: "live Settle behaves as simulated".</p>
+<h2>3. Findings</h2>
+<p>40 trials, 0 errors, no out-of-memory stall in the run window.</p>
+<h3>3.1 Frozen rules</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Result</th>
+<th>Pass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Solved at the end</td>
+<td>29 of 40 (reference 26.7)</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>2. Settled-pass rate</td>
+<td>28 of 32 (0.88)</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>3. P95 lateness of settle stops</td>
+<td>0.2 s (max 1.0 s)</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>4. Foreground processes left</td>
+<td>0 of 32</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Verdict by the frozen rule: live Settle behaves as simulated.</strong></p>
+<h3>3.2 How trials ended</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ended by settle / own "done" / time limit</td>
+<td>32 / 1 / 7</td>
+</tr>
+<tr>
+<td>Settle time, median / P95</td>
+<td>372 / 904 s</td>
+</tr>
+<tr>
+<td>Trial end minus settle time (stop and cleanup), median / P95 / max</td>
+<td>1.6 / 3.2 / 4.1 s</td>
+</tr>
+<tr>
+<td>Turn snapshot calls; timeouts; errors</td>
+<td>330; 0; 0</td>
+</tr>
+</tbody>
+</table></div>
+<p>Settle ended 32 of 40 trials. Only 1 trial reached its own "done" first: the rule fires before the agent declares.</p>
+<h3>3.3 Comparison with batch 8a (different runs, descriptive)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm (per 40 trials)</th>
+<th>D(300)</th>
+<th>D(600)</th>
+<th>D(900)</th>
+<th>D(1200)</th>
+<th>AUC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Batch 10, live Settle</td>
+<td>15</td>
+<td>21</td>
+<td>26</td>
+<td>29</td>
+<td>22.8</td>
+</tr>
+<tr>
+<td>Batch 8a, simulated Settle</td>
+<td>16.0</td>
+<td>23.3</td>
+<td>24.0</td>
+<td>26.7</td>
+<td>22.5</td>
+</tr>
+<tr>
+<td>Batch 8a, control as run</td>
+<td>4.7</td>
+<td>14.0</td>
+<td>20.7</td>
+<td>27.3</td>
+<td>16.7</td>
+</tr>
+</tbody>
+</table></div>
+<p>D(t) = solved and ended by t.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Comparison (paired over the 20 tasks)</th>
+<th>AUC difference per 40 (95% CI)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Live Settle - 8a simulated Settle</td>
+<td>+0.3 (-3.1 to +3.8)</td>
+</tr>
+<tr>
+<td>Live Settle - 8a control</td>
+<td>+6.1 (+2.8 to +9.3)</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Stream-seconds (per 40 trials)</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Live Settle</td>
+<td>23777 s</td>
+</tr>
+<tr>
+<td>8a simulated Settle</td>
+<td>21948 s</td>
+</tr>
+<tr>
+<td>8a control as run</td>
+<td>29837 s</td>
+</tr>
+</tbody>
+</table></div>
+<h2>4. Discussion</h2>
+<ol>
+<li><strong>The simulation is faithful.</strong> The live curve matches the simulated one (AUC +0.3, -3.1 to +3.8). So the batch 9
+   result, which used simulation, describes what a deployed Settle does.</li>
+<li><strong>The stop is fast and clean.</strong> Delivery lateness has a P95 of 0.2 s, and cleanup ends within 4.1 s of the
+   settle point. No stop left a running command. The self-test case of 27.2 s cleanup under a 26-worker test run did
+   not happen in real trials.</li>
+<li><strong>Live stream-seconds are higher than simulated</strong> (23777 vs 21948 s per 40, ratio 0.80 vs 0.74 of control). One
+   cause is the extra 1.6 s per stop for cleanup. Another is run-to-run noise: the control is a different run. The
+   batch 9 ratio (0.63) used the same trials for both arms and is the better estimate.</li>
+<li><strong>Limits.</strong>
+   - 40 trials on 20 dev tasks, compared with a different run (batch 8a), so the comparisons are descriptive.
+   - Rule 2's band (0.68 to 0.88) is wide; the result sits at its upper edge, 0.88.</li>
+</ol>
+<h2>5. Conclusion</h2>
+<ul>
+<li>The frozen verdict is "live Settle behaves as simulated": 29 of 40 solved (predicted 26.7), settled-pass rate 28 of
+  32, P95 lateness 0.2 s, 0 processes left.</li>
+<li>This removes the main objection to batch 9: a real stop gives the same curve as the simulated one.</li>
+<li>Next: batch 11 (Claude Code through the proxy, 59 fresh tasks, Settle simulated), running now.</li>
+</ul>
+</main></body></html>

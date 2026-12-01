@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batch 7 report: parallel attempts under a deadline (H14 &quot;Race&quot;)</title><style>
+:root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --head:#f6f8fa; --code:#eff2f5; --link:#0969da; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630; --link:#4493f8; } }
+:root[data-theme="dark"] { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630;
+  --link:#4493f8; }
+body { background:var(--bg); color:var(--fg); margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:960px; margin:0 auto; padding:24px 16px 64px; }
+h1 { font-size:1.7em; border-bottom:1px solid var(--line); padding-bottom:.3em; }
+h2 { font-size:1.35em; border-bottom:1px solid var(--line); padding-bottom:.2em; margin-top:1.8em; }
+h3 { font-size:1.1em; margin-top:1.4em; }
+a { color:var(--link); }
+nav { font-size:.9em; color:var(--muted); margin-bottom:8px; }
+.table-wrap { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; font-size:.92em; }
+th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+th { background:var(--head); }
+td:not(:first-child) { font-variant-numeric:tabular-nums; }
+code { background:var(--code); padding:.1em .35em; border-radius:4px; font-size:.88em; }
+pre { background:var(--code); padding:12px; border-radius:6px; overflow-x:auto; line-height:1.35; }
+pre code { padding:0; background:none; }
+</style></head>
+<body><main><nav><a href="index.html">All reports</a></nav>
+<h1>Batch 7 report: parallel attempts under a deadline (H14 "Race")</h1>
+<p>Date: 2026-11-30. Study: spare time into better results (<code>subset/results/spare-time-log.md</code>).
+Frozen analysis plan: <code>subset/results/analysis-plan.md</code>, section "Batch 7" (written 2026-11-27, before any trial).
+Harbor: branch <code>time-aware-plugin</code>, commit <code>927cb778</code> (v26). Analysis script: <code>subset/tools/race_report.py</code>.</p>
+<h2>1. Problem</h2>
+<p>A coding agent with a time budget often finishes early. Its result does not improve with the time that is left: in
+our earlier runs, the hidden-clock arm on TUA solved 69, 85, 87 and 87 of 200 at 1200, 1800, 2400 and 3600 s. Recent
+work (On the Clock, AgentTime) reports the same failure. The question for this study is how to turn spare wall-clock
+time into more solved tasks.</p>
+<p>Batch 7 tests one answer: spend the spare time on a second, parallel attempt, and keep the attempt that finishes
+first. The idea came from an offline analysis of earlier Django runs (terminus-2, 900 s):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Offline estimate (dev tasks, re-cut at 600 s)</th>
+<th>Solved</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One attempt</td>
+<td>77 of 180</td>
+</tr>
+<tr>
+<td>Two attempts, keep the first "done"</td>
+<td>97 of 180</td>
+</tr>
+<tr>
+<td>Two attempts, ideal choice (oracle)</td>
+<td>97 of 180</td>
+</tr>
+</tbody>
+</table></div>
+<p>In that data, wrong "done" declarations came late (median 788 s), so the finish time looked like a free selector.
+No verifier is needed.</p>
+<h2>2. Method</h2>
+<h3>2.1 Harness: H14 "Race"</h3>
+<pre><code>          one task container, one deadline (600 s or 900 s)
+                 |                               |
+       attempt 1 in /testbed          attempt 2 in /testbed-2
+       (own chat, own terminal)       (git worktree, own chat)
+                 |                               |
+                 +---------- first confirmed &quot;done&quot; ----------+
+                                    |
+              winner's change -&gt; /testbed, loser killed, trial ends
+              (no done by the deadline: /testbed of attempt 1 is graded)
+</code></pre>
+<ul>
+<li>Each attempt is the H7 time-aware terminus-2 agent: real-time clock, hard deadline, <code>git diff</code> saved at the stop,
+  Ctrl-C at the stop, report request.</li>
+<li>The model sees the same text as a single attempt. It is not told that it races.</li>
+<li>A watcher inside the container kills the loser.</li>
+</ul>
+<h3>2.2 Design</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model</td>
+<td>qwen3.8-flash-next on a self-hosted vLLM server, which served only this study</td>
+</tr>
+<tr>
+<td>Tasks</td>
+<td>20 Django dev tasks (<code>pilot/tasks.md</code>), SWE-bench style, graded by the task tests</td>
+</tr>
+<tr>
+<td>Rounds</td>
+<td>3 per arm, so 60 trials per arm and 300 in all</td>
+</tr>
+<tr>
+<td>Load</td>
+<td>At most 4 model streams at once. A race trial uses 2 streams. Each group started after 10 quiet minutes</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>Attempts</th>
+<th>Budget</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>race600</td>
+<td>2</td>
+<td>600 s</td>
+<td>Treatment</td>
+</tr>
+<tr>
+<td>single600</td>
+<td>1</td>
+<td>600 s</td>
+<td>Same wall clock</td>
+</tr>
+<tr>
+<td>single1200</td>
+<td>1</td>
+<td>1200 s</td>
+<td>Same stream-seconds as race600 (2 x 600)</td>
+</tr>
+<tr>
+<td>race900</td>
+<td>2</td>
+<td>900 s</td>
+<td>Treatment, longer budget</td>
+</tr>
+<tr>
+<td>single900</td>
+<td>1</td>
+<td>900 s</td>
+<td>Same wall clock</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.3 Analysis (frozen before the run)</h3>
+<ul>
+<li>Primary metric: solved (reward 1), x of 60. Primary comparison: race600 minus single600.</li>
+<li>Interval: paired bootstrap over the 20 tasks, 4000 resamples, seed 0, 95%.</li>
+<li>"Go" to confirmation: a point estimate of +3 or more, a lower bound above -3, and a P95 delivery lateness of 5 s
+  or less in both race arms.</li>
+<li>"Kill": a point estimate of 0 or less at both budgets.</li>
+<li>Anything else: "uncertain".</li>
+<li>If race600 is not above single1200, the gain comes from the extra stream, not from the selection by finish time.</li>
+</ul>
+<h2>3. Findings</h2>
+<h3>3.1 Primary result</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>Solved</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>race600</td>
+<td>43 of 60</td>
+</tr>
+<tr>
+<td>single600</td>
+<td>41 of 60</td>
+</tr>
+<tr>
+<td>single1200</td>
+<td>48 of 60</td>
+</tr>
+<tr>
+<td>race900</td>
+<td>46 of 60</td>
+</tr>
+<tr>
+<td>single900</td>
+<td>46 of 60</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Comparison</th>
+<th>Difference of 60 (95% CI)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>race600 - single600 (primary)</td>
+<td>+2 (-2 to +6)</td>
+</tr>
+<tr>
+<td>race900 - single900</td>
+<td>+0 (-6 to +5)</td>
+</tr>
+<tr>
+<td>race600 - single1200 (same stream-seconds)</td>
+<td>-5 (-12 to +2)</td>
+</tr>
+<tr>
+<td>single1200 - single600</td>
+<td>+7 (+1 to +15)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Verdict by the frozen rule: uncertain.</strong> The point estimate (+2) is below the +3 needed for "go". race600 is 5
+below single1200: a second stream gives more as more time for one attempt than as a parallel attempt.</p>
+<p>All 300 trials ran with 0 errors.</p>
+<h3>3.2 The mechanism works as designed</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Check</th>
+<th>race600</th>
+<th>race900</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Worktree import failures</td>
+<td>0 of 60</td>
+<td>0 of 60</td>
+</tr>
+<tr>
+<td>Winner-2 change failed to apply</td>
+<td>0 of 17</td>
+<td>0 of 27</td>
+</tr>
+<tr>
+<td>Loser killed after the decision, max</td>
+<td>1.2 s</td>
+<td>0.4 s</td>
+</tr>
+<tr>
+<td>Delivery lateness P95 (target 5 s)</td>
+<td>4.6 s</td>
+<td>6.4 s</td>
+</tr>
+<tr>
+<td>Processes left after the stop</td>
+<td>0 of 60</td>
+<td>0 of 60</td>
+</tr>
+</tbody>
+</table></div>
+<p>A simulation of "first done wins" on pairs of real single-attempt trials gives 43.0 (race600) and 45.5 (race900).
+The real races gave 43 and 46. So a race attempt is about as strong as a solo attempt. The shared CPU did not hurt.</p>
+<h3>3.3 Why the offline estimate was wrong: the model paces itself to its budget</h3>
+<p>The offline method cut 900 s trials at 600 s. That assumes a 600 s attempt behaves like the first 600 s of a 900 s
+attempt. It does not.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>Solved and ended by 600 s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>single600 (told 600 s)</td>
+<td>41 of 60</td>
+</tr>
+<tr>
+<td>single900 (told 900 s)</td>
+<td>23 of 60</td>
+</tr>
+<tr>
+<td>single1200 (told 1200 s)</td>
+<td>27 of 60</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Source of single600's 41 solved</th>
+<th>Count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Solved by a "done" declaration</td>
+<td>32</td>
+</tr>
+<tr>
+<td>Solved by partial work saved at the cut</td>
+<td>9</td>
+</tr>
+</tbody>
+</table></div>
+<p>The re-cut predicted 23 for single600; the real arm solved 41. Earlier "done" declarations add 9, and fixes saved at
+the cut add 9.</p>
+<h3>3.4 Little room for any selector on this task set</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>Tasks 3 of 3</th>
+<th>Mixed (1 or 2 of 3)</th>
+<th>Tasks 0 of 3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>single600</td>
+<td>12</td>
+<td>3</td>
+<td>5</td>
+</tr>
+<tr>
+<td>race600</td>
+<td>13</td>
+<td>2</td>
+<td>5</td>
+</tr>
+<tr>
+<td>single1200</td>
+<td>14</td>
+<td>4</td>
+<td>2</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>A race can only gain on a mixed task. single600 has 3 mixed tasks, so the largest possible race gain is +4 of 60.</li>
+<li>The two race attempts are alike: the same change in 27 of 44 races at 600 s.</li>
+<li>No race lost a known-solved change by picking the wrong finisher.</li>
+</ul>
+<h3>3.5 Finish time separates right and wrong "done" declarations only in one arm</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>Right dones, median end</th>
+<th>Wrong dones, median end</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>single600</td>
+<td>401 s (32)</td>
+<td>455 s (5)</td>
+</tr>
+<tr>
+<td>single900</td>
+<td>554 s (41)</td>
+<td>766 s (10)</td>
+</tr>
+<tr>
+<td>single1200</td>
+<td>427 s (43)</td>
+<td>424 s (6)</td>
+</tr>
+</tbody>
+</table></div>
+<p>"Right dones early, wrong dones late" holds only at 900 s. There, the race halves the wrong dones (10 of 51 to 5 of
+46), but more race trials reach the deadline unsolved, so the net change is 0.</p>
+<h3>3.6 Time to delivery</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>Median delivery time of solved trials</th>
+<th>Solved by 600 s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>race900</td>
+<td>457 s</td>
+<td>31 of 60</td>
+</tr>
+<tr>
+<td>single900</td>
+<td>610 s</td>
+<td>23 of 60</td>
+</tr>
+</tbody>
+</table></div>
+<p>The race delivers the same 46 solves sooner. But a shorter announced budget is faster still: single600 has 41 solved
+by 600 s.</p>
+<h2>4. Discussion</h2>
+<ol>
+<li><strong>Race is not a way to use spare time on this set.</strong> With the same stream-seconds, one longer attempt beats two
+   parallel short attempts (48 vs 43). The extra tasks single1200 solves (django-11087, 11141, 11149) need more than
+   600 s of one continuous attempt; a second fresh attempt does not reach them.</li>
+<li><strong>The offline re-cut is not a valid model of a shorter budget.</strong> The agent changes its behaviour with the budget it
+   is told. Any study that estimates "what if the budget were shorter" by cutting longer runs will overstate the loss
+   from a short budget. This applies to our own earlier estimates.</li>
+<li><strong>The budget the model is told sets its pace.</strong> single600 delivered 41 solves by 600 s. single1200 delivered only
+   27 by 600 s, but 48 by 1200 s. This suggests a model that works to the deadline it sees (Parkinson's law). If true,
+   a harness can announce a short deadline first, take the early result, and then give more time. Batch 8 tests this.</li>
+<li><strong>Finish time is a weak selector here.</strong> It separated right and wrong dones only at 900 s. The earlier offline
+   evidence for it came from the same re-cut method that 3.3 shows to be biased.</li>
+<li><strong>Limits.</strong>
+   - 20 tasks, one model, one benchmark family (Django). Intervals are about +-6 of 60.
+   - These are dev tasks, used in earlier batches. The 59 fresh Django tasks stay unused for confirmation.
+   - Both race attempts share one container CPU, /tmp and git refs. The measured cost was small (3.2).
+   - The 3.3 to 3.6 tables are diagnostic and not frozen; they have no intervals.</li>
+</ol>
+<h2>5. Conclusion</h2>
+<ul>
+<li>The race mechanics work: correct worktree isolation, fast kills, and lateness inside the target at 600 s.</li>
+<li>The race does not beat a single attempt with the same compute: race600 43, single1200 48 of 60. Frozen verdict:
+  uncertain, with no case for a confirmatory run.</li>
+<li>The main finding is about pacing: the agent's speed follows the budget it is told (41 vs 27 solved by 600 s for a
+  600 s and a 1200 s budget). This makes offline re-cuts biased, and it is the basis of the next design.</li>
+<li>Next: batch 8a measures, with saved snapshots at 300, 600 and 900 s, how much a 1200 s attempt has really delivered
+  at each time. If it holds work back (V(600) of 35 or less), batch 8b tests a "contract": tell 600 s first, then
+  extend to 1200 s.</li>
+</ul>
+</main></body></html>

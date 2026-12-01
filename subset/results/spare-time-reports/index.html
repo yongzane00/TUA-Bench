@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spare-time reports</title><style>
+:root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --head:#f6f8fa; --code:#eff2f5; --link:#0969da; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630; --link:#4493f8; } }
+:root[data-theme="dark"] { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630;
+  --link:#4493f8; }
+body { background:var(--bg); color:var(--fg); margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:960px; margin:0 auto; padding:24px 16px 64px; }
+h1 { font-size:1.7em; border-bottom:1px solid var(--line); padding-bottom:.3em; }
+h2 { font-size:1.35em; border-bottom:1px solid var(--line); padding-bottom:.2em; margin-top:1.8em; }
+h3 { font-size:1.1em; margin-top:1.4em; }
+a { color:var(--link); }
+nav { font-size:.9em; color:var(--muted); margin-bottom:8px; }
+.table-wrap { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; font-size:.92em; }
+th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+th { background:var(--head); }
+td:not(:first-child) { font-variant-numeric:tabular-nums; }
+code { background:var(--code); padding:.1em .35em; border-radius:4px; font-size:.88em; }
+pre { background:var(--code); padding:12px; border-radius:6px; overflow-x:auto; line-height:1.35; }
+pre code { padding:0; background:none; }
+</style></head>
+<body><main><h1>Spare-time study: reports</h1>
+<h2>Reports</h2>
+<ul>
+<li><a href="batch10-settle-live.html">Batch 10 report: a live Settle stop behaves as the simulation predicts</a></li>
+<li><a href="batch11-settle-claude-code.html">Batch 11 report: Settle transfers to a second agent (Claude Code)</a></li>
+<li><a href="batch7-race.html">Batch 7 report: parallel attempts under a deadline (H14 &quot;Race&quot;)</a></li>
+<li><a href="batch8a-snapshots.html">Batch 8a report: how much a 1200 s attempt has delivered at each moment</a></li>
+<li><a href="batch9-settle-fresh.html">Batch 9 report: Settle, confirmed on 59 fresh tasks</a></li>
+<li><a href="settle-offline.html">H16 &quot;Settle&quot;: offline check on batch 8a, with batch 7 as the hold-out</a></li>
+</ul>
+<h2>Frozen script outputs</h2>
+<ul>
+<li><a href="batch10-frozen-output.html">Batch 10 report: live H16 Settle (rule D120 k1), terminus-2 + qwen3.8, 20 dev tasks</a></li>
+<li><a href="batch11-frozen-output.html">Batch 11 report: H16 Settle simulated from per-turn snapshots (rule D120 k1), Claude Code + qwen3.8 through the time-budget proxy</a></li>
+<li><a href="batch8a-frozen-output.html">Batch 8a report (anytime value)</a></li>
+<li><a href="batch9-frozen-output.html">Batch 9 report: H16 Settle simulated from per-turn snapshots (rule D120 k1)</a></li>
+</ul>
+</main></body></html>

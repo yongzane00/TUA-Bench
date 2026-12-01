@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batch 9 report: Settle, confirmed on 59 fresh tasks</title><style>
+:root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --head:#f6f8fa; --code:#eff2f5; --link:#0969da; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630; --link:#4493f8; } }
+:root[data-theme="dark"] { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630;
+  --link:#4493f8; }
+body { background:var(--bg); color:var(--fg); margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:960px; margin:0 auto; padding:24px 16px 64px; }
+h1 { font-size:1.7em; border-bottom:1px solid var(--line); padding-bottom:.3em; }
+h2 { font-size:1.35em; border-bottom:1px solid var(--line); padding-bottom:.2em; margin-top:1.8em; }
+h3 { font-size:1.1em; margin-top:1.4em; }
+a { color:var(--link); }
+nav { font-size:.9em; color:var(--muted); margin-bottom:8px; }
+.table-wrap { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; font-size:.92em; }
+th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+th { background:var(--head); }
+td:not(:first-child) { font-variant-numeric:tabular-nums; }
+code { background:var(--code); padding:.1em .35em; border-radius:4px; font-size:.88em; }
+pre { background:var(--code); padding:12px; border-radius:6px; overflow-x:auto; line-height:1.35; }
+pre code { padding:0; background:none; }
+</style></head>
+<body><main><nav><a href="index.html">All reports</a></nav>
+<h1>Batch 9 report: Settle, confirmed on 59 fresh tasks</h1>
+<p>Date: 2026-12-01. Study: spare time into better results (<code>subset/results/spare-time-log.md</code>).
+Frozen analysis plan: <code>subset/results/analysis-plan.md</code>, section "Batch 9" (written and committed before any trial).
+Harbor: branch <code>time-aware-plugin</code>, commit <code>ea73fe17</code> (v28). Report script: <code>subset/tools/settle_report.py</code>; its
+output: <a href="batch9-frozen-output.html"><code>batch9-frozen-output.md</code></a>. Earlier reports: <a href="batch7-race.html"><code>batch7-race.md</code></a>, <a href="batch8a-snapshots.html"><code>batch8a-snapshots.md</code></a>, <a href="settle-offline.html"><code>settle-offline.md</code></a>.</p>
+<h2>1. Problem</h2>
+<p>Batch 8a showed that a coding agent often has a correct fix on disk long before it ends its attempt:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Batch 8a, shown clock, 60 trials</th>
+<th>300 s</th>
+<th>600 s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Solved and declared "done"</td>
+<td>7</td>
+<td>21</td>
+</tr>
+<tr>
+<td>Correct fix on disk (graded snapshot)</td>
+<td>31</td>
+<td>38</td>
+</tr>
+</tbody>
+</table></div>
+<p>The time after the fix is spare time. It costs server time and delays delivery, and in batch 8a it did not change
+the outcome. The offline check (<a href="settle-offline.html"><code>settle-offline.md</code></a>) proposed a stop rule, H16 "Settle", and estimated on the same
+8a data that it delivers sooner with no loss. That estimate was optimistic: the rule was chosen and scored on the
+same trials.</p>
+<p>Batch 9 asks: on tasks that were not used to design the rule, does Settle</p>
+<ol>
+<li>deliver solved results sooner,</li>
+<li>use less compute, and</li>
+<li>lose almost no solves?</li>
+</ol>
+<h2>2. Method</h2>
+<h3>2.1 The rule: H16 "Settle"</h3>
+<pre><code> after every turn: save the repo diff (source files, test files excluded)
+          |
+          v
+ diff non-empty, unchanged for &gt;= 120 s and &gt;= 1 turn?   (rule D120 k1)
+          |                                   |
+         yes                                  no
+          |                                   |
+ stop the attempt; deliver that diff     continue (the normal H7 stop
+                                         at 1200 s still applies)
+</code></pre>
+<ul>
+<li>The model is told nothing about the rule. It sees the normal H7 clock and the 1200 s budget.</li>
+<li>The rule needs no tests, no training and no second model call.</li>
+<li>The rule was frozen before the run (D = 120 s, k = 1 turn).</li>
+</ul>
+<h3>2.2 Simulation from one run</h3>
+<p>Because the model never sees the rule, an attempt with Settle is identical to an attempt without it up to the moment
+of the stop. So one run gives both arms:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>How it is measured</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C, control</td>
+<td>The attempt as run: H7, shown clock, 1200 s</td>
+</tr>
+<tr>
+<td>T, Settle</td>
+<td>The same attempt, cut at its settle point; the settled diff is graded in a fresh container by the task's tests</td>
+</tr>
+</tbody>
+</table></div>
+<p>The harness saved the diff after every turn (harbor v28, <code>snapshot_each_turn</code>). So the settle point is exact.</p>
+<p>One difference from a live run: a live stop frees a server stream, so other trials would run a little faster.
+This can only help T.</p>
+<h3>2.3 Design</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model</td>
+<td>qwen3.8-flash-next on a self-hosted vLLM server, which served only this study</td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>terminus-2 with H7 (shown clock, hard deadline 1200 s, Ctrl-C at the stop, saved diff)</td>
+</tr>
+<tr>
+<td>Tasks</td>
+<td>59 fresh Django tasks, drawn by a rule fixed before the draw, never used before</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>2 rounds x 59 tasks = 118 trials, 4 at once, each round after 10 quiet minutes</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.4 Frozen pass rules</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Primary</th>
+<th>Pass rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Losses: the settled diff fails, but the full attempt ends solved</td>
+<td>4 or fewer of 118</td>
+</tr>
+<tr>
+<td>2. Delivered AUC, T - C (D(t) = solved and ended by t, mean over 300, 600, 900, 1200 s)</td>
+<td>95% lower bound above 0</td>
+</tr>
+<tr>
+<td>3. Stream-seconds (model-server time used)</td>
+<td>T at most 0.80 x C</td>
+</tr>
+</tbody>
+</table></div>
+<p>All three pass: "Settle confirmed". The interval is a paired bootstrap over the 59 tasks (4000 resamples, seed 0).</p>
+<p>A room test for a follow-up design (a retry with a different strategy on stuck trials) was also frozen. It needed
+24 or more of 118 trials that are unsettled and unsolved, and 8 or more of 59 mixed tasks.</p>
+<h2>3. Findings</h2>
+<p>All 118 trials ran with 0 errors. The kernel log has no out-of-memory stall in the run window.</p>
+<h3>3.1 Primary result</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Primary</th>
+<th>Result</th>
+<th>Pass rule</th>
+<th>Pass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Losses</td>
+<td>2 of 118</td>
+<td>4 or fewer</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>2. Delivered AUC, T - C</td>
+<td>+23.8 (+17.8 to +29.8) of 118</td>
+<td>lower bound above 0</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>3. Stream-seconds</td>
+<td>T 61886 s vs C 98624 s (T / C = 0.63)</td>
+<td>0.80 or less</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Verdict by the frozen rule: Settle confirmed.</strong> Per 60 trials, the AUC gain is +12.1 (+9.0 to +15.1). The offline
+estimate on 8a was +8.8. So the gain on new tasks is not smaller than the estimate.</p>
+<h3>3.2 Solved results delivered over time</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Arm</th>
+<th>Solved and ended by 300 s</th>
+<th>by 600 s</th>
+<th>by 900 s</th>
+<th>by 1200 s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C (as run)</td>
+<td>9</td>
+<td>30</td>
+<td>55</td>
+<td>94</td>
+</tr>
+<tr>
+<td>T (Settle)</td>
+<td>37</td>
+<td>69</td>
+<td>84</td>
+<td>93</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>At 600 s, Settle has delivered 69 solved results; the control has 30.</li>
+<li>At the end, the counts are equal within noise: 93 vs 94. Solved T - C: -1 (-6 to +3) of 118.</li>
+</ul>
+<h3>3.3 Safety of the stop</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Settle fired</td>
+<td>101 of 118</td>
+</tr>
+<tr>
+<td>Settled diff passes, given the full attempt ends solved</td>
+<td>86 of 88</td>
+</tr>
+<tr>
+<td>Losses (settled diff fails, full attempt solved)</td>
+<td>2 of 118, both on task django-14493</td>
+</tr>
+<tr>
+<td>Gains (settled diff passes, full attempt fails: the agent broke a fix later)</td>
+<td>1 of 118</td>
+</tr>
+<tr>
+<td>Diff changed again after the settle point</td>
+<td>17 of 101</td>
+</tr>
+<tr>
+<td>Settled diffs that did not apply in a fresh container</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p>Both losses are the same task. The agent left a partial fix unchanged for more than 120 s and completed it later
+(settled at 215 s and 276 s, ended at 932 s and 1160 s).</p>
+<h3>3.4 Where the unsolved trials are</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Cause (control arm)</th>
+<th>Trials</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wrong "done": the agent declared done with a wrong fix</td>
+<td>13 of 24</td>
+</tr>
+<tr>
+<td>Never edited a file, reached the limit</td>
+<td>6 of 24</td>
+</tr>
+<tr>
+<td>Settled on a wrong fix and ran to the limit</td>
+<td>2 of 24</td>
+</tr>
+<tr>
+<td>Still editing at the limit</td>
+<td>1 of 24</td>
+</tr>
+<tr>
+<td>Settled right, then broke it</td>
+<td>1 of 24</td>
+</tr>
+<tr>
+<td>Other</td>
+<td>1 of 24</td>
+</tr>
+</tbody>
+</table></div>
+<p>Room test: 11 of 118 unsettled and unsolved (needed 24), 8 of 59 mixed tasks (needed 8). <strong>The follow-up design is
+not worth running.</strong> More time on these trials has little to work with: most failures are wrong fixes the agent
+believes are right.</p>
+<h3>3.5 Cost of the measurement</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Snapshot calls; files written (only when the diff changed)</td>
+<td>1855; 234</td>
+</tr>
+<tr>
+<td>Call time, median / P95</td>
+<td>0.2 / 1.0 s</td>
+</tr>
+<tr>
+<td>All snapshot calls vs all stream-seconds of C</td>
+<td>678 s of 98624 s</td>
+</tr>
+<tr>
+<td>Timeouts (20 s limit)</td>
+<td>2, in 1 trial</td>
+</tr>
+</tbody>
+</table></div>
+<p>A live Settle needs only this snapshot after each turn. Its cost is small compared with the time it saves (about
+36700 stream-seconds over 118 trials).</p>
+<h2>4. Discussion</h2>
+<ol>
+<li><strong>The spare time is real and large.</strong> In the control arm, about 37 of every 100 stream-seconds went to work after
+   the fix was already stable. Settle removes that time and loses 2 of 118 solves.</li>
+<li><strong>Settle confirms out of sample.</strong> The rule was frozen on the dev tasks and tested on 59 new tasks. The AUC gain
+   (+12.1 per 60) is at least as large as the offline estimate (+8.8 per 60).</li>
+<li><strong>Settle is an anytime result, not a "more solves" result.</strong> The end count does not change. The "spare time to
+   better results" question has a clear answer on this task family: the best use of the spare time is to stop and
+   deliver. Nothing found so far turns it into more solves. Race (batch 7) and the retry room test (batch 9) both
+   show why: failures are mostly wrong fixes that the model believes are right, and fresh attempts repeat the same fix.</li>
+<li><strong>Novelty position.</strong></li>
+</ol>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Prior work</th>
+<th>What it does</th>
+<th>What Settle adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Termination Lag (arXiv 2611.14960)</td>
+<td>Measures "solved early, stopped late" in steps</td>
+<td>An intervention, on a wall-clock deadline, with graded deliverables</td>
+</tr>
+<tr>
+<td>EET (2601.05777), StopLoss (2610.25525)</td>
+<td>Stop runs with learned signals, mostly predicted failures</td>
+<td>No training, no tests; stops predicted successes</td>
+</tr>
+<tr>
+<td>Anytime algorithms (Dean and Boddy 1988)</td>
+<td>Interruptible algorithms with a usable answer at any time</td>
+<td>The same property for an LLM coding agent, from the repo state alone</td>
+</tr>
+</tbody>
+</table></div>
+<ol start="5">
+<li><strong>Limits.</strong>
+   - One agent (terminus-2), one model (qwen3.8), one task family (Django). Fable's view: a top-venue claim needs
+     at least 3 agent-model pairs and 2 benchmarks.
+   - T is simulated. It is exact up to the stop, but a live run has not yet shown it.
+   - The rule depends on a code diff. Tasks without a repository (for example the TUA desktop tasks) need another
+     state signal.
+   - 2 rounds per task. Mixed tasks (8 of 59) are few, so per-task variation is small here.</li>
+</ol>
+<h2>5. Conclusion</h2>
+<ul>
+<li>The frozen rule says "Settle confirmed": 2 of 118 losses, delivered AUC +23.8 (+17.8 to +29.8) of 118, and 0.63 of
+  the control's stream-seconds.</li>
+<li>A test-free, training-free stop on "diff unchanged for 120 s" gives the same solves (93 vs 94 of 118), delivers
+  them much sooner (69 vs 30 by 600 s), and saves 37 of every 100 server seconds.</li>
+<li>The room for more solves from the spare time is small on this task family, so the retry design is not run.</li>
+<li>Next: generality. Settle with other agent-model pairs (Claude Code through the time-budget proxy with a
+  self-hosted model, qwen3.6) and a second benchmark, plus one live (not simulated) Settle arm. The Fable planner
+  is ordering these runs.</li>
+</ul>
+</main></body></html>
