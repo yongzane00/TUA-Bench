@@ -115,6 +115,26 @@ SCRIPTS = {
                       "/testbed/django/forms/fields.py\n", 0.5)])),
     ] + [(1.0, reply([("sleep 600\n", 1.0)]))] + [
         (2.0, reply([("", 1.0)]))] * 30 + [(1.0, reply([("echo '# selftest' >> /testbed/README.rst\n", 0.5)]))],
+    # State hash (harbor v31, selftest-statehash.yaml, TUA tasks, limit 480 s): the determinism check and the
+    # simulated settle. Phase A (about 130 s): 8 idle turns, each saving the full H5 snapshot (mtimes, processes,
+    # ports, tabs, windows, packages) to the agent log folder, outside the snapshot roots. Phase B (about 100 s): start
+    # every desktop app the image has (Chrome, LibreOffice, Thunderbird), then 6 idle turns with full snapshots.
+    # Phase C: write /app/selftest-state.txt (~/ if /app is not writable; a state change), then 6 idle turns (about 95 s): the settle rule scaled
+    # to D30 k1 fires about 30 s after the change (subset/tools/settle_tua_report.py --D 30). Then done.
+    "statecheck": [
+        (15.0, reply([("python3 /tmp/.h5_snapshot.py > /logs/agent/full-A$(date +%s).json 2>/dev/null\n", 3.0)]))
+    ] * 8 + [
+        (2.0, reply([("for a in google-chrome libreoffice thunderbird; do command -v $a >/dev/null && "
+                      "(nohup $a >/dev/null 2>&1 &); done; echo launched\n", 5.0)])),
+    ] + [
+        (15.0, reply([("python3 /tmp/.h5_snapshot.py > /logs/agent/full-B$(date +%s).json 2>/dev/null\n", 3.0)]))
+    ] * 6 + [
+        (2.0, reply([("echo selftest > /app/selftest-state.txt 2>/dev/null || echo selftest > ~/selftest-state.txt\n",
+                      0.5)])),
+    ] + [(15.0, reply([("echo tick\n", 0.5)]))] * 6 + [
+        (1.0, reply([("echo done\n", 0.5)], done=True)),
+        (1.0, reply([("echo done\n", 0.5)], done=True)),
+    ],
     # Plugin-off check: the same short conversation for stock terminus-2 and for H7 with each feedback level.
     # Commands with fixed output (no progress meters); 8 s replies so that concurrent trials overlap.
     "baseline": [

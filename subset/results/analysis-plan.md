@@ -319,6 +319,73 @@ transfer: the stop is not safe for Claude Code". Otherwise: "uncertain".
 **Expected.** No offline estimate exists for Claude Code. Its tool calls are finer than terminus-2 turns, and in
 batches 4 and 5 it ran its own checks more often, so it may settle later; a 120 s quiet period then saves less.
 
+## Batch 12 (added 2026-12-01, before any of its trials): Settle on TUA-Bench, measured (Design 6, run C1)
+
+Does the Settle signal exist on a second benchmark, where the deliverable is the state of a desktop machine and not a
+source diff? TUA end states cannot be graded again later (a page, a window, an app's state), so this run only measures:
+the model sees exactly the H7 arm, the harness records a hash of the environment's state after every turn, and the
+Settle arm T is simulated from those hashes. Nothing about Settle was tuned on TUA; the rule is batch 9's.
+
+| Item | Fixed value |
+|---|---|
+| Model, server | qwen3.8-flash-next on the qwen3.8 vLLM server, serving TUA-Bench alone (batch 12 starts only after the line "BATCH 11 CHAIN DONE") |
+| Tasks | The 40-task TUA subset (as `harness7-time2400-rounds3`) |
+| Arm C (run) | `tua-settle-measure-time2400-rounds2`: H7 shown, 2400 s, the kwargs of `harness7-time2400-rounds3` unchanged (budget clock as there; harbor's 2400 s agent limit ends a trial that runs on), plus the state hash; setup limit x4 and build limit x3 (both before the agent clock, as batch 6) |
+| State hash (harbor v31 `2260e59b`, `state_hash_each_turn`, limit 20 s per call) | `h5_snapshot.py --state` in the container: files under `/app`, `/home`, `/root`, `/workspace`, `/data`, `/output`, `/srv`, `/tmp` (H5's skips) by path, size and sha1 (no mtime); the paths named in the task text (size and sha1, or the directory's entries); desktop settings (`gsettings`); the normalised `git diff` and untracked files of any git work tree. Calls: one at the start (turn 0, before the first model request), one after each turn's command waits, one after the loop ends (also after harbor's timeout). `hash` covers this state; `ihash` adds the application internals below; `vhash` covers the browser tab URLs and window titles. A call that times out or fails has no hash (unknown state). The content is written when `hash` or `ihash` changes (at most 20 MB per trial). Times: wall clock from the attempt's start |
+| Left out of `hash` (determinism check below) | Dropped: mtimes and snapshot times; processes and ports; browser tabs and windows (in `vhash` only); Python packages (a pip call costs 1 to 5 s); command history files, the agent's tmux sockets, the script and its cache (`/tmp/.h5_*`), Chrome's temporary downloads (`/tmp/org.chromium.*`), top-level `/tmp/*.log`. In `ihash` only (application internals that change with no action): Chrome's `Local State`, `Preferences`, `Secure Preferences` (Bookmarks stay in `hash`), the Thunderbird profile, `~/.local/share/pki`, the LibreOffice user profile except `registrymodifications.xcu`, VS Code's internals except `User/settings.json` and `User/keybindings.json`. A path named in the task text always counts |
+| Size | 2 rounds x 40 tasks = 80 trials, 4 at once (4 model streams), quiet-start rounds (10 quiet minutes, `run_groups.sh`) |
+| Arm T (simulated) | Rule D120 k1 on `hash`: the first per-turn call j whose hash is known, differs from the start hash (turn 0), and is the same as at call e (the last change: a different hash or an unknown state), with j - e >= 1 call and wall(j) - wall(e) >= 120 s. Settle time s = wall(j) + that call's seconds, only if s is before the trial's end minus 1 s and before 2400 s. A trial without a start hash never settles (listed). T ends at s; a trial that does not settle runs as C |
+| Grade of T | Known only when every later call, the final call included, has the same `hash` as call j: then T's grade = the trial's final reward. Otherwise unknown ("changed": a later call has a different hash; "no hash": a later call has none, or the final call is missing) |
+| Script | `subset/tools/settle_tua_report.py` (read only) to `~/work/batch12-report.md` |
+
+**Frozen pass rules** (counts as x of y; thresholds scale by n / 80 if trials are missing).
+
+| Rule | Definition | Pass |
+|---|---|---|
+| 1. Fired | Trials with a settle point | 40 or more of 80 |
+| 2. Known | Fired trials whose deliverable is known | 0.60 or more of the fired (at least 3 of every 5) |
+| 3. Settle state = final, given solved | Among fired trials with final reward 1: those whose settle state equals the final state (the same `hash` from j to the final call, i.e. known). By construction a known deliverable of a solved trial passes; this rule measures how often a solved trial's state stays put after the settle point | 0.85 or more |
+| 4. Unknowns | Fired trials whose deliverable is unknown | 15 or fewer of 80 |
+
+**Decision.** All four pass: "C2 (live TUA Settle) is worth running". Otherwise the report names the failed rules.
+
+**Reported (no pass rule).** Delivered AUC T - C over t = 600, 1200, 1800 and 2400 s (D(t) = reward 1 and ended by
+t + 10 s; at 2400 s every trial counts by its grade), paired bootstrap over the 40 tasks (`ablation_report.gap_ci`, 4000
+resamples, seed 0), in two views: an unknown trial counted as C (its end and grade as run) and, as the worst case,
+ended at s with grade 0. Stream-seconds T / C (C: the loop's end on the wall clock; T: s for every fired trial, known or
+not). Partial credit: mean reward and the reward-weighted AUC, C and T, both views. Solved at the end. By task class:
+the 12 tasks graded on a page, tab or window left open (`GUI_TASKS` in the script: 029, 030, 034, 038, 039, 042, 044,
+045, 046, 048, 052, 109; their graded state is not in `hash`, so "known" there assumes the open page did not change)
+and the other 28. Known with `ihash` too, and with `ihash` and `vhash` too (stricter). Unknowns by cause and unknowns
+with final reward 1 (the possible losses). Trials whose hash never changed. Settle times and time saved. State-hash
+overhead (calls, timeouts, errors, seconds per trial). Mixed tasks. Host out-of-memory stalls in the run window
+(`journalctl -k`, "invoked oom-killer"; trials running then flagged and kept). Trial errors by type (a trial cut by
+harbor's 2400 s limit has an `AgentTimeoutError` and keeps its reward).
+
+**Determinism check (stage 1, scripted model, no model server; `pilot/selftest/selftest-statehash.yaml`, not counted).**
+Tasks 005 (OpenFOAM), 012 (spreadsheet), 034 and 045 (Chrome), 109 (Thunderbird), 3 at once, script `statecheck`
+(`scripted_agent.py`): phase A, 8 idle turns (about 160 s) that each save the full H5 snapshot outside the snapshot
+roots; phase B, Chrome, LibreOffice and Thunderbird started where present, then 6 idle turns; phase C, one file written
+(`/app/selftest-state.txt`), then 6 idle turns; 480 s budget. Run 1 (`jobs/pilot/selftest-statehash/2026-12-01__08-48-18`)
+and run 2 (`2026-12-01__09-19-05`), on earlier code, found the fields that change with no action: in the full snapshot, mtimes,
+processes, ports, windows (045: the title changed as the page loaded) and the script's own cache file; in the files,
+Chrome's `Local State` (every 20 to 40 s for 6 min), `Preferences` (at 41, 80 and 191 s in 034; 65 to 368 s in 045),
+Chrome's temporary downloads in `/tmp`, the certificate store written at Chrome's start, the whole Thunderbird profile
+(prefs.js, history and telemetry files from 31 to 381 s), `/tmp/chrome_state.log` (20 s) and `/tmp/tua-env.sh` (23 s,
+written by the entrypoint). The exclusion list above was set from these. Run 3 (`2026-12-01__09-35-20`, the committed code):
+`hash` unchanged in 130 of 130 calls of phases A and B except one change in 012 when LibreOffice started (its settings
+file `registrymodifications.xcu`, an effect of the start command); `ihash` changed with no action in 034, 045 and 109,
+as expected; the phase C write changed `hash` in 5 of 5; with the rule scaled to D30 k1
+(`settle_tua_report.py pilot/selftest-statehash --D 30 --times 120,240,360,480 --only 2026-12-01__09-35-20`) the settle
+point came 35 to 50 s after the write in 4 of 5 (turn 18, 2 turns after the write) and the deliverable was known in
+those 4; 012 settled at 214 s on the LibreOffice start and was "changed" by the write. Calls: 0 timeouts, 0 errors, at
+most 4.1 s, 14.2 s per trial (median, 26 calls).
+
+**Expected.** The H7 arm on these tasks (`harness7-time2400-rounds3`, 3 rounds, 1 at a time): solved 15, 17 and 17
+of 40; median agent time 770 to 1240 s; 10 to 12 of 40 per round cut at 2400 s. The 12 GUI tasks and tasks that change
+only browser settings may never change `hash`, so they cannot fire; trials with long checks after the last save may
+fire. No estimate of the fired count exists for TUA.
+
 ## Rules for all batches
 
 - No trial is dropped after the fact. A trial with an infrastructure error counts as a failure (missing reward = 0,
@@ -372,3 +439,5 @@ batches 4 and 5 it ran its own checks more often, so it may settle later; a 120 
   fresh tasks) added. Batches 1 to 8b are unchanged.
 - 2026-12-01, before any trial of either: batches 10 (live Settle, dev tasks) and 11 (Settle simulated for Claude Code
   through the proxy, fresh tasks) added. Batches 1 to 9 are unchanged.
+- 2026-12-01, before any trial of it: batch 12 (Settle on TUA-Bench, measured from a per-turn state hash; Design 6
+  run C1) added. It starts only after batch 11 has ended. Batches 1 to 11 are unchanged.
