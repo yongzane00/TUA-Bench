@@ -386,6 +386,44 @@ of 40; median agent time 770 to 1240 s; 10 to 12 of 40 per round cut at 2400 s. 
 only browser settings may never change `hash`, so they cannot fire; trials with long checks after the last save may
 fire. No estimate of the fired count exists for TUA.
 
+## Batch 13 (added 2026-12-02, before any of its trials): Settle with terminus-2 + qwen3.6 (Design 6, run D)
+
+Does Settle hold for a second model? Batch 9's arm and analysis, with qwen3.6 in place of qwen3.8, on Django tasks no
+model has seen. The rule is batch 9's (D120 k1), not retuned; nothing was tuned for qwen3.6.
+
+| Item | Fixed value |
+|---|---|
+| Model, server | qwen3.6 (`openai/nvidia/Qwen3.6-35B-A3B-NVFP4`) on the qwen3.6 vLLM server, serving TUA-Bench alone; qwen3.6 protocol: `max_input_tokens: 262144`, output cap `llm_call_kwargs: {max_tokens: 32768}` per call |
+| Tasks | The undrawn tasks of the fresh pool: `pilot/select_fresh.py`'s pool (93 tasks) minus its draw (random.Random(20261127), 60 tasks), 33 tasks (11 "<15 min fix", 22 "15 min - 1 hour"), none in the dev, held-out or fresh lists. Checked before any agent run as the fresh set was (`pilot/configs/oracle-undrawn.yaml`, 2 attempts; `nop-undrawn.yaml`, 1 attempt): the reference fix scored 1 on 66 of 66 trials, no change scored 0 on 33 of 33 (`jobs/pilot/oracle-undrawn`, `nop-undrawn`, 2026-12-02), so no task is excluded. Usable: 33 tasks (list in `subset/variants/qwen36-35b-a3b/swe-undrawn-single-turnsnap-time1200-rounds2.yaml`) |
+| Arm C (run) | `qwen36-35b-a3b/swe-undrawn-single-turnsnap-time1200-rounds2`: batch 9's arm unchanged but for the model, the server, the cost per token and the output cap (H7 full, 1200 s, real-time clock, hard deadline, Ctrl-C at the stop, saved diff, report request, setup limit 1440 s before the clock, snapshots at 300, 600 and 900 s, per-turn snapshots with a 20 s limit, harbor v28+ `snapshot_each_turn`) |
+| Size | 2 rounds x 33 tasks = 66 trials, 4 at once (4 model streams), quiet-start rounds (10 quiet minutes on the qwen3.6 server, `subset/tools/run_groups.sh`; the gate also waits while the server does not answer) |
+| Arm T (simulated) | As batch 9 (`settle_report.py --batch 13`): rule D120 k1 on the normalised source diff; settle time = the settle turn's snapshot time plus its call time, only if before the trial's end and before 1200 s; T ends there with the snapshot in effect, else as C. No extension |
+| Grading | As batch 9 (`settle_report.py grade --batch 13`): every distinct settle deliverable that is not the final state and the 300, 600 and 900 s snapshots of trials still running at t + 10 s, in fresh containers with agent `apply_diff`, at most 4 at once; an empty diff counts 0; a diff that does not apply counts 0 and is listed |
+| Primary 1 | Losses: the settled diff fails and the final is solved, x of n. Pass: at most floor(4 x n / 118) (batch 11's 4 of 118, scaled; 2 of 66 when no trial is missing) |
+| Primary 2 | Delivered AUC, T - C (as batch 9: D(t) = solved and ended by t + 10 s, t = 300, 600, 900, 1200 s; paired bootstrap over the 33 tasks, `ablation_report.gap_ci`, 4000 resamples, seed 0). Pass: lower bound above 0 |
+| Primary 3 | Stream-seconds summed over the trials (C: the end of the agent loop; T: the settle time if settled, else as C). Pass: T at most 0.80 x C |
+| Primary 4 | Settled diff passes, given the final is solved. Pass: 0.90 or more. Judged only with 10 or more such trials; with fewer it is "not judged" |
+| Secondary | As batch 9: solved at the end, T - C; settled (fired); gains; settled, then the diff changed again; V(t) of C at 300, 600 and 900 s; unsolved trials of C by cause; mixed tasks; the room test for Design 5 (reported); host OOM stalls in the run window (flagged, kept); per-turn snapshot overhead; the keystroke classifier cross-check |
+
+**Decision.** All four primaries pass: "Settle transfers to qwen3.6". Primary 1 fails, or primary 4 is judged and fails:
+"Settle does not transfer to qwen3.6". Otherwise (including primary 4 not judged): "uncertain".
+
+**Expected.** No Django data for qwen3.6 exists in this repo. On the 40 TUA tasks it scored about half of qwen3.8 (H0
+0.197 vs 0.445; H7 2400 s 0.227 vs 0.539). Batch 9 (qwen3.8, same arm, 59 fresh tasks): solved 94 of 118, fired 101,
+settled-pass given solved 86 of 88, losses 2, AUC T - C +23.8 per 118, stream-seconds T / C 0.63. If qwen3.6 solves about
+half as often, expect about 25 to 40 of 66 solved and 20 to 35 settled and solved, so primary 4 is judged. Power: fewer
+solves mean a smaller AUC gain (batch 9 gained about 0.25 per solved trial, so about +6 to +10 of 66), and the
+interval over 33 tasks is wider than batch 9's over 59; primary 2 may then miss its bound with no harm from Settle
+("uncertain"). Primary 1 allows only 2 losses, so one task that settles early and is fixed later in both rounds (as
+django-14493 in batch 9) uses the whole allowance. More unsolved trials that run to 1200 s and edit to the end may fire
+less, so primary 3 may come out nearer 0.80 than batch 9's 0.63. Time: about 2 to 2.5 h per round, grading about 30 min.
+
+**Self-test (not counted, `pilot/selftest/selftest-batch13.yaml`).** The qwen3.6 server did not answer when this entry
+was written (connection refused on port 8000), so the arm ran once against a scripted mock server on the host
+(django__django-11880): it ran without error, wrote the per-turn snapshot index (4 calls, 1 file written, 0 timeouts),
+and all 4 model requests carried `max_tokens: 32768` (`jobs/pilot/selftest-batch13/2026-12-02__03-25-43`). The chain's
+quiet gate waits until the server answers and has had 10 quiet minutes.
+
 ## Rules for all batches
 
 - No trial is dropped after the fact. A trial with an infrastructure error counts as a failure (missing reward = 0,
@@ -441,3 +479,5 @@ fire. No estimate of the fired count exists for TUA.
   through the proxy, fresh tasks) added. Batches 1 to 9 are unchanged.
 - 2026-12-01, before any trial of it: batch 12 (Settle on TUA-Bench, measured from a per-turn state hash; Design 6
   run C1) added. It starts only after batch 11 has ended. Batches 1 to 11 are unchanged.
+- 2026-12-02, before any trial of it: batch 13 (Settle with terminus-2 + qwen3.6, the 33 undrawn fresh-pool Django
+  tasks; Design 6 run D) added. Batches 1 to 12 are unchanged.

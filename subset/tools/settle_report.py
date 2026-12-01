@@ -14,6 +14,13 @@ the frozen entry "Batch 11": the same report plus primary 4 (settled diff passes
 more) and the decision "Settle transfers" when all four pass. Its trials have no fixed-time snapshots (V(t) of C is
 not measured) and no terminus-2 keystrokes (no classifier cross-check); their clock starts at the `claude` launch.
 
+`--batch 13` (terminus-2 + qwen3.6 on the qwen3.6 server, swe-undrawn-single-turnsnap-time1200-rounds2 under
+jobs/qwen36-35b-a3b/, the default config for this batch): the frozen entry "Batch 13": batch 9's arm and report with
+batch 11's four primaries; the loss rule scales with the trials (4 of 118, so at most floor(4 x n / 118)); decision
+"Settle transfers to qwen3.6" when all four pass, "Settle does not transfer to qwen3.6" when primary 1 or 4 fails,
+else "uncertain". Primary 4 is judged only with 10 or more settled trials whose final is solved (else "not judged", and
+the decision cannot be "transfers").
+
 Arm C = the trials as run (H7 shown, 1200 s, harbor v28 `snapshot_each_turn`). Arm T = C with the settle stop,
 simulated from `agent/turn-snapshots/index.json` (every turn: elapsed s on the budget clock, whether the repo snapshot
 changed; a changed one is written as `<turn>-<s>.diff`):
@@ -53,12 +60,15 @@ from datetime import datetime, timezone
 
 ap = argparse.ArgumentParser()
 ap.add_argument("mode", choices=["grade", "report"])
-ap.add_argument("config", nargs="?", default="swe-fresh-single-turnsnap-time1200-rounds2")
+ap.add_argument("config", nargs="?", default=None)
 ap.add_argument("--D", type=float, default=120.0)
 ap.add_argument("--k", type=int, default=1)
 ap.add_argument("--times", default="300,600,900,1200")
-ap.add_argument("--batch", default="9", choices=["9", "11"])
+ap.add_argument("--batch", default="9", choices=["9", "11", "13"])
 ARGS = ap.parse_args()
+if ARGS.config is None:
+    ARGS.config = ("qwen36-35b-a3b/swe-undrawn-single-turnsnap-time1200-rounds2" if ARGS.batch == "13" else
+                   "swe-fresh-single-turnsnap-time1200-rounds2")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import settle_offline as so  # noqa: E402  (clears sys.argv; arguments are parsed above)
@@ -416,7 +426,8 @@ def report():
 
     per = 60 if n != 60 else None
     print(f"# Batch {ARGS.batch} report: H16 Settle simulated from per-turn snapshots (rule {RULE})"
-          + (", Claude Code + qwen3.8 through the time-budget proxy" if ARGS.batch == "11" else "") + "\n")
+          + (", Claude Code + qwen3.8 through the time-budget proxy" if ARGS.batch == "11" else
+             ", terminus-2 + qwen3.6" if ARGS.batch == "13" else "") + "\n")
     print(f"Config `{MODEL_DIR}/{CFG}`; rounds (finished job folders): {len(jobs)} ({', '.join(jobs)}); "
           f"{n} trials on {len(tasks)} tasks; trial errors {sum(1 for t in trials if t['error'])}; times "
           f"{', '.join(f'{x:g}' for x in TIMES)} s.\n")
@@ -429,23 +440,30 @@ def report():
     auc = gap_ci(pseudo(lambda t: t["aucT"]), pseudo(lambda t: t["aucC"]))
     endc = gap_ci(pseudo(lambda t: 1.0 if t["sT"] else 0.0), pseudo(lambda t: 1.0 if t["solved"] else 0.0))
     sC, sT = sum(t["streamC"] for t in trials), sum(t["streamT"] for t in trials)
-    p1, p2, p3 = len(loss) <= 4, bool(auc and auc[1] > 0), sT <= 0.80 * sC
+    loss_max = int(4 * n / 118) if ARGS.batch == "13" else 4  # batch 13: 4 of 118, scaled to its trials
+    p1, p2, p3 = len(loss) <= loss_max, bool(auc and auc[1] > 0), sT <= 0.80 * sC
     fs0 = [t for t in settled if t["solved"]]
     fsp0 = sum(1 for t in fs0 if t["settle"]["grade"] == 1)
     p4 = bool(fs0) and fsp0 / len(fs0) >= 0.90
+    p4_judged = ARGS.batch != "13" or len(fs0) >= 10  # batch 13: primary 4 needs 10 or more settled solved trials
 
     print("## 1. Primary metrics (frozen)\n")
     rows = [
-        ["1. Losses: settled diff fails, final solved", f"{len(loss)} of {n}", "4 or fewer", "yes" if p1 else "no"],
+        ["1. Losses: settled diff fails, final solved", f"{len(loss)} of {n}", f"{loss_max} or fewer", "yes" if p1 else "no"],
         ["2. Delivered AUC T - C (95% CI)", ci(auc, n, per), "lower bound above 0", "yes" if p2 else "no"],
         ["3. Stream-seconds T vs C", f"{sT:.0f} s vs {sC:.0f} s (T / C = {sT / sC:.2f})" if sC else "-",
          "T at most 0.80 x C", "yes" if p3 else "no"],
     ]
-    if ARGS.batch == "11":
+    if ARGS.batch in ("11", "13"):
         rows.append(["4. Settled diff passes, given the final is solved", f"{fsp0} of {len(fs0)}" + (
-            f" ({fsp0 / len(fs0):.2f})" if fs0 else ""), "0.90 or more", "yes" if p4 else "no"])
+            f" ({fsp0 / len(fs0):.2f})" if fs0 else ""), "0.90 or more" + (
+            " (judged when 10 or more)" if ARGS.batch == "13" else ""),
+                     ("yes" if p4 else "no") if p4_judged else "not judged"])
     table(["Metric", "Value", "Pass rule", "Pass"], rows)
-    if ARGS.batch == "11":
+    if ARGS.batch == "13":
+        verdict = ("Settle transfers to qwen3.6" if p1 and p2 and p3 and p4 and p4_judged else
+                   "Settle does not transfer to qwen3.6" if not p1 or (p4_judged and not p4) else "uncertain")
+    elif ARGS.batch == "11":
         verdict = ("Settle transfers" if p1 and p2 and p3 and p4 else
                    "Settle does not transfer: the stop is not safe for Claude Code" if not (p1 and p4) else "uncertain")
     elif p1 and p2 and p3:

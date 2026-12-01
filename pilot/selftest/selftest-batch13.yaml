@@ -1,0 +1,37 @@
+# Batch 13 self-test (not counted): the batch 13 arm (qwen36-35b-a3b/swe-undrawn-single-turnsnap-time1200-rounds2) with
+# the model server replaced by a scripted mock on 127.0.0.1:18913 that logs each request's max_tokens (the qwen3.6
+# server did not answer on 2026-12-02). One dev task (django__django-11880, as the batch 9 self-test). Checks: the config
+# runs, per-turn snapshots are written, and every model request carries max_tokens 32768.
+n_attempts: 1
+# setup limit 1440 s (before the agent clock), as batch 8a
+agent_setup_timeout_multiplier: 4
+n_concurrent_trials: 1
+datasets:
+- path: ../datasets/swe-bench-verified
+  task_names:
+  - django__django-11880
+agents:
+- name: null
+  model_name: openai/nvidia/Qwen3.6-35B-A3B-NVFP4
+  kwargs:
+    api_base: http://127.0.0.1:18913/v1
+    temperature: 0.7
+    reasoning_effort: xhigh
+    max_turns: null
+    model_info:
+      max_input_tokens: 262144
+      max_output_tokens: 32768
+      input_cost_per_token: 5.0e-08
+      output_cost_per_token: 7.0e-07
+    llm_call_kwargs:
+      max_tokens: 32768
+    time_budget_sec: 1200
+    hard_deadline: true
+    clock: wall
+    save_diff_of: /testbed
+    interrupt_at_stop: true
+    report_request: true
+    snapshot_at_sec: [300, 600, 900]
+    snapshot_each_turn: true
+    turn_snapshot_timeout_sec: 20
+  import_path: harbor.agents.terminus_2.terminus_2_harness7:Terminus2Harness7
