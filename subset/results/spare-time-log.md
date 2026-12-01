@@ -206,6 +206,17 @@ when finish time does and does not separate right from wrong dones. SpecBuild mu
   Batch 10 round 1 started 06:19 after the quiet gate. Expected: batch 10 about 08:45 (about 1 h per round at 4 at
   once), batch 11 about 17:00 (about 3.5 to 4 h per round), its grading and report about 18:00. Done lines in
   `~/work/gen10.log`: "BATCH 10 DONE", then "BATCH 11 CHAIN DONE".
+- 2026-12-01 09:54: **Batch 12 queued (Design 6, run C1: Settle on TUA, measured).** Harbor v31 (`2260e59b`):
+  `state_hash_each_turn` hashes the deterministic part of the H5 snapshot at the start, after each turn and at the end.
+  Frozen in `analysis-plan.md` ("Batch 12", TUA-Bench `fc65b30`) before any trial: the H7 2400 s arm on the 40-task
+  subset, 2 rounds, 4 at once; Settle (D120 k1) simulated from the hash; pass rules fired 40 or more of 80, known 0.60 or
+  more of fired, settle state = final 0.85 or more given solved, unknowns 15 or fewer. Determinism check (scripted, 5
+  TUA tasks, not counted): Chrome `Local State`/`Preferences`, the Thunderbird profile and some `/tmp` startup files
+  changed with no action and are out of `hash`; with them out, `hash` stayed the same in 130 of 130 idle calls but for
+  one LibreOffice start; a scripted write was seen in 5 of 5 and the scaled rule (D30) settled 35 to 50 s later, known in
+  4 of 4. Tmux `tua12` (`~/work/batch12.sh`) waits for the line "BATCH 11 CHAIN DONE" in `~/work/gen10.log`, then the
+  quiet gate, 2 rounds, the report to `~/work/batch12-report.md`, and the line "BATCH 12 CHAIN DONE" in
+  `~/work/tua12.log`. Expected: start about 18:15, about 3.5 to 4 h per round, end about 02:30 on 2026-12-02.
 
 ## Batch 7 result (2026-11-30)
 
