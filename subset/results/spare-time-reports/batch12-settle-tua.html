@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batch 12 report: Settle does not carry over to desktop tasks (TUA-Bench)</title><style>
+:root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --head:#f6f8fa; --code:#eff2f5; --link:#0969da; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630; --link:#4493f8; } }
+:root[data-theme="dark"] { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --head:#151b23; --code:#1f2630;
+  --link:#4493f8; }
+body { background:var(--bg); color:var(--fg); margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:960px; margin:0 auto; padding:24px 16px 64px; }
+h1 { font-size:1.7em; border-bottom:1px solid var(--line); padding-bottom:.3em; }
+h2 { font-size:1.35em; border-bottom:1px solid var(--line); padding-bottom:.2em; margin-top:1.8em; }
+h3 { font-size:1.1em; margin-top:1.4em; }
+a { color:var(--link); }
+nav { font-size:.9em; color:var(--muted); margin-bottom:8px; }
+.table-wrap { overflow-x:auto; margin:12px 0; }
+table { border-collapse:collapse; font-size:.92em; }
+th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+th { background:var(--head); }
+td:not(:first-child) { font-variant-numeric:tabular-nums; }
+code { background:var(--code); padding:.1em .35em; border-radius:4px; font-size:.88em; }
+pre { background:var(--code); padding:12px; border-radius:6px; overflow-x:auto; line-height:1.35; }
+pre code { padding:0; background:none; }
+</style></head>
+<body><main><nav><a href="index.html">All reports</a></nav>
+<h1>Batch 12 report: Settle does not carry over to desktop tasks (TUA-Bench)</h1>
+<p>Date: 2026-12-02. Study: spare time into better results (<code>subset/results/spare-time-log.md</code>).
+Frozen analysis plan: <code>subset/results/analysis-plan.md</code>, section "Batch 12" (committed before any trial, <code>fc65b30</code>).
+Harbor: branch <code>time-aware-plugin</code>, commit <code>2260e59b</code> (v31, <code>state_hash_each_turn</code>). Report script:
+<code>subset/tools/settle_tua_report.py</code>; its output: <a href="batch12-frozen-output.html"><code>batch12-frozen-output.md</code></a>. Earlier: <a href="batch9-settle-fresh.html"><code>batch9-settle-fresh.md</code></a>,
+<a href="batch10-settle-live.html"><code>batch10-settle-live.md</code></a>, <a href="batch11-settle-claude-code.html"><code>batch11-settle-claude-code.md</code></a>.</p>
+<h2>1. Problem</h2>
+<p>Settle passed on Django coding tasks with two agents (batches 9 to 11). There, the deliverable is a source diff, and
+"the diff did not change for 120 s" is a clear signal that the fix is done.</p>
+<p>TUA-Bench tasks are different. The deliverable is the state of a desktop machine: files, settings, an open page or a
+window. There is no diff. Batch 12 asks:</p>
+<ol>
+<li>Does a state signal exist on TUA: does the machine state stop changing once the work is done?</li>
+<li>If yes, is a live Settle stop on TUA (run C2) worth building?</li>
+</ol>
+<h2>2. Method</h2>
+<h3>2.1 State hash</h3>
+<p>Harbor v31 takes a <strong>state hash</strong> after every turn. A state hash is one short fingerprint of the machine state:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hash</code> (used by the rule)</td>
+<td>Files in the work folders by path, size and content hash; paths named in the task; desktop settings; the git diff</td>
+</tr>
+<tr>
+<td><code>ihash</code> (reported only)</td>
+<td><code>hash</code> plus application internals that change with no action (Chrome and Thunderbird profiles, LibreOffice and VS Code internals)</td>
+</tr>
+<tr>
+<td><code>vhash</code> (reported only)</td>
+<td>Browser tab URLs and window titles</td>
+</tr>
+</tbody>
+</table></div>
+<p>A self-test with a scripted agent (no model) checked that <code>hash</code> stays the same when nothing happens: in 130 of 130
+idle calls it did, except one change when LibreOffice started. One file write changed it in 5 of 5.</p>
+<h3>2.2 Simulation and its limit</h3>
+<p>As in batch 9, the model sees the normal H7 arm (shown clock, 2400 s); arm T is simulated with rule D120 k1 on <code>hash</code>.</p>
+<p>TUA end states cannot be graded again later: an open page or a window is gone when the trial ends. So the settled
+deliverable is <strong>known</strong> only when the hash did not change from the settle point to the end; then its grade is the
+trial's final grade. Otherwise it is <strong>unknown</strong>.</p>
+<h3>2.3 Design</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Agent, model</td>
+<td>terminus-2 with H7 (shown clock, 2400 s), qwen3.8-flash-next, self-hosted, serving only this study</td>
+</tr>
+<tr>
+<td>Tasks</td>
+<td>The 40-task TUA subset</td>
+</tr>
+<tr>
+<td>Size</td>
+<td>2 rounds x 40 tasks = 80 trials, 4 at once, quiet start</td>
+</tr>
+</tbody>
+</table></div>
+<h3>2.4 Frozen pass rules</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Pass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Fired: trials with a settle point</td>
+<td>40 or more of 80</td>
+</tr>
+<tr>
+<td>2. Known: fired trials with a known deliverable</td>
+<td>0.60 or more of fired</td>
+</tr>
+<tr>
+<td>3. Settle state = final state, given solved</td>
+<td>0.85 or more</td>
+</tr>
+<tr>
+<td>4. Unknowns</td>
+<td>15 or fewer of 80</td>
+</tr>
+</tbody>
+</table></div>
+<p>All four pass: C2 (live TUA Settle) is worth running.</p>
+<h2>3. Findings</h2>
+<h3>3.1 Frozen rules</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Result</th>
+<th>Pass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Fired</td>
+<td>23 of 80</td>
+<td>no</td>
+</tr>
+<tr>
+<td>2. Known, of fired</td>
+<td>5 of 23 (0.22)</td>
+<td>no</td>
+</tr>
+<tr>
+<td>3. Settle state = final, given solved</td>
+<td>3 of 6 (0.50)</td>
+<td>no</td>
+</tr>
+<tr>
+<td>4. Unknowns</td>
+<td>18 of 80</td>
+<td>no</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Verdict by the frozen rule: C2 is not supported. All four rules fail.</strong></p>
+<h3>3.2 Infrastructure failures</h3>
+<p>12 of 80 trials failed before the agent started. The Docker image build could not install packages (for example
+<code>tmux</code>, <code>xvfb</code>, <code>tesseract-ocr</code>) from the apt package mirror. These trials have no state hash.</p>
+<p>The verdict does not depend on them:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Result on the 68 valid trials</th>
+<th>Needed (scaled to 68)</th>
+<th>Pass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Fired</td>
+<td>23 of 68</td>
+<td>34</td>
+<td>no</td>
+</tr>
+<tr>
+<td>2. Known, of fired</td>
+<td>5 of 23</td>
+<td>0.60</td>
+<td>no</td>
+</tr>
+<tr>
+<td>4. Unknowns</td>
+<td>18 of 68</td>
+<td>13 or fewer</td>
+<td>no</td>
+</tr>
+</tbody>
+</table></div>
+<p>Even if all 12 lost trials had fired, rule 1 would have 35 of 80, below 40.</p>
+<h3>3.3 Why the signal fails on TUA</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Observation</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fired trials whose state changed again after the settle point</td>
+<td>18 of 23</td>
+</tr>
+<tr>
+<td>Of those, the trial ended solved (possible losses)</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Valid trials whose hash never changed</td>
+<td>6 of 68</td>
+</tr>
+<tr>
+<td>Solved trials: end time, median</td>
+<td>444 s (of 2400 s)</td>
+</tr>
+<tr>
+<td>Valid trials that ran to the 2400 s limit</td>
+<td>14 of 68, none solved (3 with partial credit)</td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li><strong>A 120 s pause is not "done" on TUA.</strong> In 18 of 23 fired trials, the agent changed the state again later. Desktop
+   tasks are built in steps (open, read, edit, save, check), and the agent often spends more than 120 s between two
+   state changes.</li>
+<li><strong>Solved trials already end early.</strong> Solved trials end at a median of 444 s. With the H7 clock, the agent declares
+   done soon after success. So there is little spare time after a success to save.</li>
+<li><strong>The spare time on TUA is in failed trials.</strong> 14 of 68 valid trials ran to the limit, and none was solved. This
+   time is spent on work that fails, not on work that is already done.</li>
+<li><strong>For tasks graded on an open page or window, the deliverable is not in <code>hash</code>.</strong> 5 of 24 such trials never
+   changed the hash.</li>
+</ol>
+<h3>3.4 Delivered value (reported, no pass rule)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Measure (per 80 trials)</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Delivered AUC T - C, unknown counted as C</td>
+<td>+0.5 (+0.0 to +1.2)</td>
+</tr>
+<tr>
+<td>Delivered AUC T - C, worst case (unknown = 0 at the settle time)</td>
+<td>-1.8 (-4.8 to +0.5)</td>
+</tr>
+<tr>
+<td>Solved at the end: C; T worst case</td>
+<td>31; 28</td>
+</tr>
+<tr>
+<td>Stream-seconds T / C (if every fired trial stops)</td>
+<td>0.77</td>
+</tr>
+</tbody>
+</table></div>
+<p>The possible gain is near zero, and the worst case loses 3 solves.</p>
+<h3>3.5 Measurement quality</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>State-hash calls; timeouts; errors</td>
+<td>1147; 0; 0</td>
+</tr>
+<tr>
+<td>Seconds per trial, median / max</td>
+<td>4.2 / 86.9</td>
+</tr>
+<tr>
+<td>Out-of-memory stalls in the run window</td>
+<td>none</td>
+</tr>
+</tbody>
+</table></div>
+<h2>4. Discussion</h2>
+<ol>
+<li><strong>Settle is a property of coding tasks, not of all agent tasks.</strong> On code, the work ends with one artifact that
+   is edited and then checked, and the agent keeps working after the artifact is final. On TUA, the work has many
+   steps with long pauses between them, and the agent stops soon after success.</li>
+<li><strong>The deliverable's place matters.</strong> Settle needs a signal that changes when the deliverable changes. For a diff
+   this is simple. For a desktop, part of the deliverable is an open page or a window, which the hash does not cover.</li>
+<li><strong>The spare time on TUA is in failing trials.</strong> A rule that stops these trials earlier (a give-up rule) is a
+   different problem. Learned early-stop methods (EET, StopLoss) already study it, so it is not a new direction here.</li>
+<li><strong>Limits.</strong>
+   - 12 of 80 trials were lost to build failures. The apt mirror must be fixed before the next TUA run.
+   - The settled deliverable cannot be graded on TUA, so "unknown" mixes real losses and no-change cases.
+   - One agent and one model on TUA.</li>
+</ol>
+<h2>5. Conclusion</h2>
+<ul>
+<li>The frozen verdict: C2 (live Settle on TUA) is not supported. All four rules fail, with or without the 12 build
+  failures.</li>
+<li>A stable-state stop does not carry over from code to desktop tasks: the state changes again after a 120 s pause in
+  18 of 23 fired trials, and solved trials already end early (median 444 s).</li>
+<li>Settle's claim is now scoped: coding agents, where the deliverable is a diff. It holds for two agents on that task
+  family (batches 9 to 11).</li>
+<li>Next: D, terminus-2 with a second model (qwen3.6) on the 33 Django tasks not used yet, to test the model axis.</li>
+</ul>
+</main></body></html>
