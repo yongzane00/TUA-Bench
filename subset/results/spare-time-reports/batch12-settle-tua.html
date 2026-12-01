@@ -157,7 +157,9 @@ trial's final grade. Otherwise it is <strong>unknown</strong>.</p>
 <p><strong>Verdict by the frozen rule: C2 is not supported. All four rules fail.</strong></p>
 <h3>3.2 Infrastructure failures</h3>
 <p>12 of 80 trials failed before the agent started. The Docker image build could not install packages (for example
-<code>tmux</code>, <code>xvfb</code>, <code>tesseract-ocr</code>) from the apt package mirror. These trials have no state hash.</p>
+<code>tmux</code>, <code>xvfb</code>, <code>tesseract-ocr</code>): the TUA Dockerfiles fetch them directly from <code>archive.ubuntu.com</code> and
+<code>security.ubuntu.com</code>, and these servers did not answer at the time. The harness's apt mirror setting does not apply
+to Docker builds. These trials have no state hash.</p>
 <p>The verdict does not depend on them:</p>
 <div class="table-wrap"><table>
 <thead>
@@ -293,7 +295,8 @@ trial's final grade. Otherwise it is <strong>unknown</strong>.</p>
 <li><strong>The spare time on TUA is in failing trials.</strong> A rule that stops these trials earlier (a give-up rule) is a
    different problem. Learned early-stop methods (EET, StopLoss) already study it, so it is not a new direction here.</li>
 <li><strong>Limits.</strong>
-   - 12 of 80 trials were lost to build failures. The apt mirror must be fixed before the next TUA run.
+   - 12 of 80 trials were lost to build failures (Ubuntu package servers not reachable during the Docker build). The
+     next TUA run needs prebuilt images or a mirror in the Dockerfiles.
    - The settled deliverable cannot be graded on TUA, so "unknown" mixes real losses and no-change cases.
    - One agent and one model on TUA.</li>
 </ol>

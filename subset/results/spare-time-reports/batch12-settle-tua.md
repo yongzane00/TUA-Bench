@@ -75,7 +75,9 @@ All four pass: C2 (live TUA Settle) is worth running.
 ### 3.2 Infrastructure failures
 
 12 of 80 trials failed before the agent started. The Docker image build could not install packages (for example
-`tmux`, `xvfb`, `tesseract-ocr`) from the apt package mirror. These trials have no state hash.
+`tmux`, `xvfb`, `tesseract-ocr`): the TUA Dockerfiles fetch them directly from `archive.ubuntu.com` and
+`security.ubuntu.com`, and these servers did not answer at the time. The harness's apt mirror setting does not apply
+to Docker builds. These trials have no state hash.
 
 The verdict does not depend on them:
 
@@ -136,7 +138,8 @@ The possible gain is near zero, and the worst case loses 3 solves.
 3. **The spare time on TUA is in failing trials.** A rule that stops these trials earlier (a give-up rule) is a
    different problem. Learned early-stop methods (EET, StopLoss) already study it, so it is not a new direction here.
 4. **Limits.**
-   - 12 of 80 trials were lost to build failures. The apt mirror must be fixed before the next TUA run.
+   - 12 of 80 trials were lost to build failures (Ubuntu package servers not reachable during the Docker build). The
+     next TUA run needs prebuilt images or a mirror in the Dockerfiles.
    - The settled deliverable cannot be graded on TUA, so "unknown" mixes real losses and no-change cases.
    - One agent and one model on TUA.
 
