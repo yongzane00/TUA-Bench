@@ -1,4 +1,4 @@
-# Time budget: why the hidden arm does not grow with time, and what speed would do (2026-10-16; updated 2026-10-21)
+# Time budget: why the hidden arm does not grow with time, and what speed would do (2026-10-16; updated 2026-10-26)
 
 Companion to `budget-sweep-findings.md`. Runs: qwen3.8 hidden / shown at 1800, 2400, 3600 s and the old H0 (Sep 23);
 Qwen3.6 hidden at 1800, 2400 s, shown at 1800, 2400, 3600 s and the old H0 (the Qwen3.6 hidden 3600 s run is still going).
@@ -8,11 +8,11 @@ Read from every trial's `result.json` and `trajectory.json`. Score = harbor Mean
 ## Update 2026-10-21: the hidden 12000 s run
 
 The conclusions below were drawn from runs of at most one hour. A hidden run with a 12000 s budget (3.3 hours) scores
-**0.534**, +0.100 (+0.031 to +0.171) over hidden 3600 s. About +0.04 of that is run-to-run luck: both runs behave identically
-for the first hour, and the 12000 s run was already 0.038 ahead at minute 60. The other ~+0.06 is real: 10 of the 48 trials
+**0.534**, +0.073 (+0.010 to +0.140) over hidden 3600 s. About +0.02 of that is run-to-run luck: both runs behave identically
+for the first hour, and the 12000 s run was 0.023 ahead at minute 60. The other ~+0.05 is real: 10 of the 48 trials
 still running at 60 minutes solved by 3.3 hours (016, 025, 042, 088, 094, 100). So "more time does nothing" holds only within
 the first hour. Past it, qwen3.8 without the clock does finish some long trials, slowly (3–6% per 10 minutes adds up over two
-more hours) and expensively (2.7× the `cost_usd` of hidden 3600 s). H7 at 3600 s still scores as well (0.571, +0.037,
+more hours) and expensively (2.8× the `cost_usd` of hidden 3600 s). H7 at 3600 s still scores as well (0.571, +0.037,
 −0.041 to +0.115) at a third of the cost. Section 3 is redone on the 12000 s run below.
 
 ## 1. When the score is earned
@@ -21,10 +21,10 @@ Score from trials that have **ended** by minute m (reward summed over the 200 tr
 
 | Run | 5 | 10 | 20 | 30 | 40 | 50 | 60 min | Final | Earned after 20 min |
 |---|---|---|---|---|---|---|---|---|---|
-| qwen3.8 hidden 1800 s | .170 | .305 | .371 | .421 | .458 | | | 0.463 | +0.092 |
+| qwen3.8 hidden 1800 s | .190 | .305 | .375 | .425 | .451 | | | 0.451 | +0.076 |
 | qwen3.8 hidden 2400 s | .150 | .299 | .386 | .424 | .439 | .459 | | 0.459 | +0.073 |
-| qwen3.8 hidden 3600 s | .198 | .289 | .346 | .381 | .396 | .406 | .421 | 0.434 | +0.088 |
-| qwen3.8 shown 1800 s | .110 | .250 | .359 | .436 | .467 | | | 0.467 | +0.108 |
+| qwen3.8 hidden 3600 s | .170 | .285 | .340 | .382 | .400 | .422 | .436 | 0.461 | +0.121 |
+| qwen3.8 shown 1800 s | .165 | .284 | .409 | .470 | .489 | | | 0.489 | +0.080 |
 | qwen3.8 shown 2400 s | .130 | .259 | .374 | .439 | .515 | .539 | | 0.539 | +0.165 |
 | qwen3.8 shown 3600 s | .145 | .270 | .364 | .440 | .480 | .515 | .557 | 0.571 | **+0.207** |
 | Qwen3.6 hidden 2400 s | .100 | .140 | .162 | .172 | .200 | .200 | | 0.200 | +0.038 |
@@ -34,20 +34,21 @@ Chance that a trial still running at minute m ends solved within the next 10 min
 
 | Run | 0 | 10 | 20 | 30 | 40 | 50 min |
 |---|---|---|---|---|---|---|
-| qwen3.8 hidden 3600 s | 27% | 11% | 9% | 4% | 3% | 6% |
+| qwen3.8 hidden 3600 s | 27% | 10% | 10% | 4% | 6% | 4% |
 | qwen3.8 shown 3600 s | 26% | 15% | 15% | 12% | 12% | 12% |
 | qwen3.8 hidden 2400 s | 28% | 16% | 9% | 5% | 7% | |
 | qwen3.8 shown 2400 s | 24% | 20% | 15% | 20% | 2% | |
 | Qwen3.6, any run | 11–12% | 2–6% | 0–2% | 2–6% | 0–3% | 0–2% |
 
-- The hidden qwen3.8 arm earns the same amount after minute 20 at every budget (+0.07 to +0.09). Past 30 minutes a running
-  hidden trial has a 3–6% chance per 10 minutes of finishing solved, so a longer budget mostly adds minutes to trials that will
+- The hidden qwen3.8 arm earns +0.07 after minute 20 at 1800 s and 2400 s and +0.12 at 3600 s. Past 30 minutes a running
+  hidden trial has a 4–6% chance per 10 minutes of finishing solved, so a longer budget mostly adds minutes to trials that will
   not finish.
 - The shown arm keeps converting: 12% per 10 minutes up to the end of the 3600 s budget, and its score earned after
-  minute 20 grows with the budget (+0.11, +0.17, +0.21).
-- The shown − hidden gap is earned almost entirely by trials that ran past 20 minutes: +0.016 / +0.092 / +0.120 at
-  1800 / 2400 / 3600 s, against −0.012 / −0.012 / +0.018 from trials that ended earlier. For qwen3.8 the clock changes how
-  long trials end, not how short ones go.
+  minute 20 grows with the budget (+0.08, +0.17, +0.21).
+- At 2400 and 3600 s the shown − hidden gap is earned mostly by trials that ran past 20 minutes: +0.092 / +0.086,
+  against −0.012 / +0.024 from trials that ended earlier. For qwen3.8 the clock changes how long trials end, not how short
+  ones go. 1800 s is the exception: +0.005 from trials past 20 minutes and +0.034 from earlier ones, so with 30 minutes the
+  long trials gain almost nothing from the clock.
 - Qwen3.6 solves in the first 10 minutes or almost never. Its small shown − hidden lean comes from trials that ended in under
   20 minutes (+0.015 at 1800 s, +0.032 at 2400 s), not from late finishes.
 
@@ -59,7 +60,7 @@ Turns after t = 1200 s; "claims done" = the trial calls `mark_task_complete` at 
 |---|---|---|---|---|---|---|---|---|
 | qwen3.8 hidden 2400 s | 75 | 14 | 59 | 5.5 | 1% | 11% | 1% | 25% |
 | qwen3.8 shown 2400 s | 88 | 28 | 35 | 4.9 | 0% | 9% | 1% | 68% |
-| qwen3.8 hidden 3600 s | 80 | 17 | 45 | 5.3 | 0% | 9% | 1% | 44% |
+| qwen3.8 hidden 3600 s | 83 | 22 | 45 | 5.4 | 1% | 10% | 0% | 46% |
 | qwen3.8 shown 3600 s | 92 | 35 | 23 | 4.9 | 0% | 9% | 1% | **83%** |
 | Qwen3.6 hidden 2400 s | 76 | 3 | 55 | 23.1 | **22%** | 18% | 6% | 28% |
 | Qwen3.6 shown 2400 s | 85 | 5 | 57 | 22.9 | 22% | 14% | 4% | 40% |
@@ -69,19 +70,19 @@ Trials that hit the stop, last 10 turns:
 
 | Run | Trials | Ever claimed done | Turns (median) | Tokens per reply (median) | Repeated / empty / broken JSON | Any reward at the stop |
 |---|---|---|---|---|---|---|
-| qwen3.8 hidden 3600 s | 45 | **0%** | 36 | 1,696 | 0% / 7% / 1% | 3 |
+| qwen3.8 hidden 3600 s | 45 | **2%** | 36 | 1,531 | 1% / 8% / 0% | 3 |
 | qwen3.8 shown 3600 s | 23 | 30% | 25 | 1,170 | 0% / 11% / 3% | 2 |
 | Qwen3.6 hidden 2400 s | 55 | 0% | 98 | 394 | 21% / 21% / 10% | 0 |
 | Qwen3.6 shown 3600 s | 39 | 8% | 150 | 225 | **35% / 33% / 17%** | 0 |
 
-- **qwen3.8 without the clock keeps working and never decides to stop.** Its long trials are not loops: no repeated commands,
-  about 10% empty waits, 1% broken JSON. They send new commands and write longer replies late (1,700 tokens per reply over the
-  last 10 turns of trials that hit the 3600 s stop), but none of those 45 trials ever claimed done, and only 3 had any reward
-  when stopped. Work in progress is rarely in a gradeable state, so more time adds turns, not score.
-- **With the clock, qwen3.8 finishes.** 83% of the shown 3600 s trials still running after 20 minutes claim done (hidden 44%),
-  and 21 of the 45 that finish after 30 minutes solve. The model mentions the clock in 12–13% of all turns, 36–46% of trials,
-  and 60–72% of the turns in the last quarter of the budget. Of the trials that solved after 20 minutes, 15 of 19 at 1800 s
-  mention the clock in their last 5 turns, ending a median 5 minutes before the budget. At 3600 s they end a median 26 minutes
+- **qwen3.8 without the clock keeps working and almost never decides to stop.** Its long trials are not loops: about 1%
+  repeated commands, about 10% empty waits, under 1% broken JSON. They send new commands and write longer replies late (1,500
+  tokens per reply over the last 10 turns of trials that hit the 3600 s stop), but only 1 of those 45 trials ever claimed done,
+  and only 3 had any reward when stopped. Work in progress is rarely in a gradeable state, so more time adds turns, not score.
+- **With the clock, qwen3.8 finishes.** 83% of the shown 3600 s trials still running after 20 minutes claim done (hidden 46%),
+  and 21 of the 45 that finish after 30 minutes solve. The model mentions the clock in 12–14% of all turns, 36–44% of trials,
+  and 60–69% of the turns in the last quarter of the budget. Of the trials that solved after 20 minutes, 9 of 13 at 1800 s
+  mention the clock in their last 5 turns, ending a median 3 minutes before the budget. At 3600 s they end a median 26 minutes
   early and only 20 of 35 mention the clock at all, so at the loose budget part of the effect is a changed working style, not
   only a last-minute wrap-up.
 - **Qwen3.6's long trials are loops.** After 20 minutes it runs 20–25 turns per 10 minutes, and about a fifth of them repeat an
@@ -124,9 +125,9 @@ runs because stopped trials get 0 here; read the change along each row.
   They scored 0.411 against 0.457 for the same tasks at normal speed (−0.046, with 8 trials worse, 8 better and 32 the same).
   Within the normal range there is no difference: the faster half of each task's hidden trials (17.5 tok/s) scored 0.456, the
   slower half (16.0 tok/s) 0.469.
-- So for H0 the curve rises to about 30 minutes, is flat to an hour, then creeps up: hidden 1200 s 0.366, 1800 s 0.463,
-  3600 s 0.434, 12000 s 0.534 (part of the last step is run-to-run luck). More speed acts like more time on that curve.
-- With the clock (H7), extra time does turn into score (+0.104 from 1800 to 3600 s), so a faster server should help H7 in the
+- So for H0 the curve rises to about 30 minutes, is flat to an hour, then creeps up: hidden 1200 s 0.366, 1800 s 0.451,
+  3600 s 0.461, 12000 s 0.534 (a small part of the last step is run-to-run luck). More speed acts like more time on that curve.
+- With the clock (H7), extra time does turn into score (+0.082 from 1800 to 3600 s), so a faster server should help H7 in the
   same way. That is an inference: H7 has not run on a faster server, and the meter's "turns that fit" would change with speed.
 
 ## Bottom line

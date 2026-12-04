@@ -1,6 +1,6 @@
 # Harness leaderboard — 40-task TUA-Bench subset × 5 attempts
 
-Updated 2026-10-21. One row per finished run, ranked by score. Plot: `harness-compare-accuracy-cost.svg` (data in `harness-compare-accuracy-cost.json`).
+Updated 2026-10-26. One row per finished run, ranked by score. Plot: `harness-compare-accuracy-cost.svg` (data in `harness-compare-accuracy-cost.json`).
 
 **Score = harbor's Mean**: the reward averaged over every trial, partial credit included, a missing reward counted as 0 (the "Mean" harbor prints at the end of a run).
 
@@ -9,17 +9,17 @@ Updated 2026-10-21. One row per finished run, ranked by score. Plot: `harness-co
 | qwen3.8-flash-next | H7 time budget (3600 s clock) | **0.571** (0.441–0.696) | 0.506 | 0.572 | 52.0% | 72.5% | 30.0% | .573 · .577 · .590 · .635 · .481 | $0.0147 |
 | qwen3.8-flash-next | H7 time budget (2400 s clock) | 0.539 (0.414–0.664) | 0.499 | 0.539 | 49.5% | 70.0% | 27.5% | .448 · .576 · .535 · .535 · .598 | $0.0116 |
 | qwen3.8-flash-next | H0 + hidden 12000 s stop † | 0.534 (0.407–0.658) | 0.469 | 0.535 | 47.5% | 67.5% | 32.5% | .448 · .555 · .639 · .531 · .498 | $0.0337 |
+| qwen3.8-flash-next | H7 time budget (1800 s clock) | 0.489 (0.358–0.620) | 0.454 | 0.490 | 45.5% | 70.0% | 27.5% | .535 · .510 · .448 · .435 · .519 | $0.0091 |
 | qwen3.8-flash-next | H2 reasoning kept | 0.478 (0.352–0.605) | 0.353 | 0.492 | 44.5% | 67.5% | 25.0% | .456 · .494 · .514 · .431 · .494 | $0.0161 |
 | qwen3.8-flash-next | H6 turn budget (40 turns) | 0.476 (0.344–0.610) | 0.426 | 0.488 | 45.5% | 62.5% | 27.5% | .443 · .494 · .531 · .444 · .469 | $0.0120 |
-| qwen3.8-flash-next | H7 time budget (1800 s clock) | 0.467 (0.340–0.594) | 0.447 | 0.472 | 43.5% | 65.0% | 22.5% | .502 · .344 · .398 · .535 · .556 | $0.0100 |
-| qwen3.8-flash-next | H0 + hidden 1800 s stop † | 0.463 (0.330–0.599) | 0.393 | 0.474 | 44.0% | 60.0% | 25.0% | .431 · .443 · .519 · .430 · .494 | $0.0096 |
 | qwen3.8-flash-next | H3 Listen ⚠ | 0.462 (0.331–0.597) | 0.357 | 0.466 | 43.5% | 60.0% | 27.5% | .543 · .448 · .469 · .444 · .406 | $0.0127 |
+| qwen3.8-flash-next | H0 + hidden 3600 s stop † | 0.461 (0.329–0.590) | 0.401 | 0.470 | 43.5% | 60.0% | 20.0% | .481 · .381 · .450 · .543 · .448 | $0.0165 |
 | qwen3.8-flash-next | H0 + hidden 2400 s stop (H0 re-run) † | 0.459 (0.321–0.595) | 0.399 | 0.466 | 43.5% | 55.0% | 27.5% | .443 · .393 · .456 · .519 · .481 | $0.0117 |
 | qwen3.8-flash-next | H5 snapshot verifier | 0.456 (0.325–0.585) | 0.406 | 0.464 | 43.0% | 62.5% | 20.0% | .444 · .506 · .481 · .406 · .443 | $0.0138 |
+| qwen3.8-flash-next | H0 + hidden 1800 s stop † | 0.451 (0.325–0.577) | 0.396 | 0.456 | 42.5% | 65.0% | 17.5% | .443 · .444 · .481 · .481 · .406 | $0.0103 |
 | qwen3.8-flash-next | H4 observation window (`none`) | 0.446 (0.316–0.580) | 0.366 | 0.453 | 42.0% | 57.5% | 25.0% | .456 · .469 · .418 · .431 · .456 | $0.0120 |
 | qwen3.8-flash-next | H0 stock terminus-2 | 0.445 (0.310–0.576) | 0.355 | 0.452 | 42.0% | 57.5% | 27.5% | .487 · .481 · .481 · .381 · .393 | $0.0110 |
 | qwen3.8-flash-next | H7 time budget (1200 s clock) | 0.443 (0.307–0.583) | 0.403 | 0.443 | 40.5% | 55.0% | 32.5% | .435 · .523 · .385 · .435 · .435 | $0.0077 |
-| qwen3.8-flash-next | H0 + hidden 3600 s stop † | 0.434 (0.304–0.565) | 0.394 | 0.441 | 41.0% | 60.0% | 20.0% | .393 · .456 · .419 · .419 · .481 | $0.0163 |
 | qwen3.8-flash-next | H1 instruction re-check | 0.416 (0.285–0.544) | 0.336 | 0.422 | 39.0% | 57.5% | 17.5% | .356 · .444 · .356 · .444 · .481 | $0.0120 |
 | qwen3.8-flash-next | H8 cost budget ($0.030) | 0.401 (0.275–0.532) | 0.376 | 0.393 | 35.5% | 57.5% | 20.0% | .414 · .397 · .405 · .431 · .356 | $0.0076 |
 | qwen3.8-flash-next | H0 + hidden 1200 s stop † | 0.366 (0.240–0.499) | 0.311 | 0.367 | 34.5% | 50.0% | 20.0% | .344 · .330 · .394 · .393 · .369 | $0.0077 |
@@ -44,7 +44,7 @@ See `qwen36-harness3-findings.md`. Treat both H3 rows as provisional until re-ru
 
 † Hidden-stop runs = stock H0 with the H7/H8 stop and nothing told to the model (`show_budget: false`). Each budget-sweep run with a setup failure (docker compose failed before the agent ran) counts it as 0 until its re-run is merged: Qwen3.6 hidden $0.16 (042, 1 trial), Qwen3.6 H7 1800 s (088 + 119, 2 trials). Qwen3.6 hidden 1800 s: 016 ended in `VerifierOutputParseError` because the agent left `Invoices.xlsx` unreadable, so the grader wrote no number; that is the agent's failure and stays 0. qwen3.8 hidden 2400 s: its 1 failed trial (119) was re-run and merged on 2026-10-12 (`MERGED.md`). qwen3.8 hidden 1800 s: its setup failure (088) and the 70 trials that finished after the model server's machine (.65) started dropping off the network were re-run and merged on 2026-10-13 (71 trials, `MERGED.md`); before the merge it scored 0.433.
 
-Other errors count as 0: qwen3.8 hidden 12000 s, one tmux failure (`109`); Qwen3.6 hidden 3600 s, 3 tmux failures and `025`, whose agent ran `kill -9 -1` and killed its own container; Qwen3.6 H7 4800 s, `045`, whose container ended after 2 turns (no reward file; a re-run candidate).
+Other errors count as 0: qwen3.8 hidden 12000 s, one tmux failure (`109`); qwen3.8 hidden 3600 s, `007` left no reward file; Qwen3.6 hidden 3600 s, 3 tmux failures and `025`, whose agent ran `kill -9 -1` and killed its own container; Qwen3.6 H7 4800 s, `045`, whose container ended after 2 turns (no reward file; a re-run candidate).
 
 ‡ Qwen3.6 H6: 4 trials whose `docker compose build` failed (012, 016, 021, 119) were re-run with an identical config on 2026-10-08 and merged in (`MERGED.md` in the run folder).
 
@@ -62,15 +62,15 @@ Other errors count as 0: qwen3.8 hidden 12000 s, one tmux failure (`109`); Qwen3
 | Qwen3.6 H7 (2400 s clock) − H0 | +0.030 | −0.013 to +0.074 | 0.08 | inside noise, leaning positive; same cost and timeouts (57 vs 54); the model notices the clock only in its last ~5 min (`harness7-findings.md`) |
 | qwen3.8 H7 (2400 s) − hidden 2400 s | **+0.080** | **+0.017 to +0.148** | **0.01** | **telling the model helps**: same stop, same server speed (16.4 vs 16.7 tok/s); timeouts 59 → 35; unchanged without stalled trials, +0.083 (+0.017 to +0.156) (`budget-sweep-findings.md`) |
 | qwen3.8 hidden 2400 s − H0 | +0.014 | −0.036 to +0.067 | 0.31 | H0 re-run on today's server: same score, so the H7 gain is not server speed |
-| qwen3.8 H7 (1800 s) − hidden 1800 s | +0.004 | −0.068 to +0.080 | 0.47 | no difference, after the hidden run's 71 network-hit trials were re-run (before: +0.034); without stalled trials −0.017 (−0.095 to +0.061). The shown run is unusually uneven across attempts (.344 to .556, chance P 0.02): its attempts 2–3 wrote ~40% more output on a healthy server (`budget-sweep-findings.md`) |
+| qwen3.8 H7 (1800 s) − hidden 1800 s | +0.038 | −0.020 to +0.100 | 0.10 | inside noise; without stalled trials +0.048 (−0.012 to +0.111). Both arms are re-runs (H7 Oct 23, hidden Oct 24); the earlier Oct 11 runs were retired, one for uneven attempts, one for network dropouts (`budget-sweep-findings.md`) |
 | qwen3.8 H7 (3600 s) − H7 (2400 s) | +0.033 | −0.010 to +0.077 | 0.07 | inside noise, leaning positive; out-of-time failures 34 → 23, solved 99 → 104, `cost_usd` +44%; without stalled trials +0.056 (+0.005 to +0.109) |
-| qwen3.8 H7 (3600 s) − hidden 3600 s | **+0.137** | **+0.063 to +0.217** | **0.00** | **largest gain from telling the model**: same server speed (15.4 vs 16.1 tok/s), no network dropouts in the hidden run; without stalled trials +0.174 (+0.091 to +0.264). Of the trials that ran past 1800 s, hidden lets 45 of 69 run into the stop, shown 23 of 68; shown costs 16% less `cost_usd` ($0.0454 vs $0.0542) (`budget-sweep-findings.md`) |
-| qwen3.8 hidden 3600 s − hidden 2400 s | −0.025 | −0.070 to +0.020 | 0.84 | the extra 1200 s without the clock adds nothing: 61 trials ran past 2400 s, 7 solved |
-| qwen3.8 hidden 12000 s − hidden 3600 s | **+0.100** | **+0.031 to +0.171** | **0.00** | given 3.3 h, H0 does gain: about +0.06 from trials solved after the first hour (016, 025, 042, 088, 094, 100), about +0.04 run-to-run luck in the first hour, when both runs behave identically (attempts .448–.639, chance P 0.05); `cost_usd` 2.7× ($0.147 vs $0.054); 16 trials still unfinished at 12000 s (`budget-sweep-findings.md`) |
+| qwen3.8 H7 (3600 s) − hidden 3600 s | **+0.110** | **+0.042 to +0.185** | **0.00** | **largest gain from telling the model**: same server speed (15.4 vs 16.9 tok/s), no network dropouts in the hidden run (re-run Oct 25; the Oct 15 run, 0.434, is retired); without stalled trials +0.141 (+0.069 to +0.221). Of the trials that ran past 1800 s, hidden lets 45 of 71 run into the stop, shown 23 of 68; shown costs 15% less `cost_usd` ($0.0454 vs $0.0533) (`budget-sweep-findings.md`) |
+| qwen3.8 hidden 3600 s − hidden 2400 s | +0.002 | −0.050 to +0.063 | 0.49 | the extra 1200 s without the clock adds nothing: 64 trials ran past 2400 s, 11 solved |
+| qwen3.8 hidden 12000 s − hidden 3600 s | **+0.073** | **+0.010 to +0.140** | **0.01** | given 3.3 h, H0 does gain: about +0.05 from trials solved after the first hour (016, 025, 042, 088, 094, 100), about +0.02 run-to-run luck in the first hour, when both runs behave identically (attempts .448–.639, chance P 0.05); `cost_usd` 2.8× ($0.147 vs $0.053); 16 trials still unfinished at 12000 s (`budget-sweep-findings.md`) |
 | qwen3.8 H7 (3600 s) − hidden 12000 s | +0.037 | −0.041 to +0.115 | 0.17 | the clock gets in 1 h what H0 needs 3.3 h for, at a third of the `cost_usd` ($0.045 vs $0.147) |
 | qwen3.8 H7 (1200 s) − hidden 1200 s | **+0.077** | **+0.005 to +0.152** | **0.02** | gain at the tightest budget; +0.064 (−0.015 to +0.143), P 0.055, on the hard-stop footing |
-| qwen3.8 hidden 1200 s − hidden 1800 s | −0.097 | −0.162 to −0.037 | 1.00 | 20 minutes is too short without the clock |
-| qwen3.8 shown − hidden gap, 3600 s minus 1800 s | **+0.134** | **+0.050 to +0.218** | **0.00** | the clock's value grows with the budget: +0.004 → +0.080 → +0.137 |
+| qwen3.8 hidden 1200 s − hidden 1800 s | −0.085 | −0.150 to −0.025 | 1.00 | 20 minutes is too short without the clock |
+| qwen3.8 shown − hidden gap, 3600 s minus 1800 s | +0.072 | −0.007 to +0.158 | 0.04 | leans larger at looser budgets (+0.038 → +0.080 → +0.110), inside the noise |
 | qwen3.8 H8 ($0.030) − H0 | −0.044 | −0.124 to +0.035 | 0.86 | probably slightly worse at 59% of `cost_usd`; timeouts 64 → 7; hidden $0.030 pair queued |
 | Qwen3.6 H7 (2400 s) − hidden 2400 s | +0.028 | −0.045 to +0.105 | 0.23 | inside noise |
 | Qwen3.6 H7 (1800 s) − hidden 1800 s | +0.033 | −0.005 to +0.073 | 0.05 | borderline, leaning positive; +0.038 (−0.002 to +0.083), P 0.04, without the shown run's 2 setup failures; same server speed (175 tok/s), no stalls, `cost_usd` $0.111 vs $0.119; spread thinly over tasks, not fewer timeouts (`budget-sweep-findings.md`) |

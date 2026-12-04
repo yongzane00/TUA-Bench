@@ -16,12 +16,12 @@ Read this first on the new PC, then `CLAUDE.md` and `.claude/checklist.md`.
 
 | Item | Path on the old PC | Note |
 |---|---|---|
-| Run results | `C:\Users\yongz\Desktop\playground\TUA-Bench\jobs\` | Ignored by git; large. Never edit its contents |
+| Run results | `C:\Users\<win-user>\Desktop\playground\TUA-Bench\jobs\` | Ignored by git; large. Never edit its contents |
 | Untracked project files | `CLAUDE.md`, `.claude/checklist.md`, `.claude/skills/`, `.claude/mermaid/`, `.claude-visuals/{archive,qwen36,qwen38,report-figures}/`, `subset/cmd.md`, `subset/results/prof-update-2026-11-26/`, `subset/tools/{diff_agreement,selector_sim,spare_time_oracle}.py`, `.vscode/` | Copy the whole repo folder, or commit them first |
 | Uncommitted edits | 13 modified files (`git status`) | Copy the whole repo folder |
-| Claude settings, skills, memory | `C:\Users\yongz\.claude\` | Memory for this project: `projects\c--Users-yongz-Desktop-playground-TUA-Bench\memory\` (16 files). The folder name comes from the project path, so keep the same path on the new PC, or rename the folder to match the new path |
-| Harbor git copy | `C:\Users\yongz\Desktop\playground\harbor` | Pushed; clone or copy |
-| WSL home (Ubuntu) | `/home/yongz/work/` (158 MB without the two repo copies), `~/.config/litellm/` (ChatGPT login), `~/.local/bin/uv` | Easiest: export the whole distro (section 3) |
+| Claude settings, skills, memory | `C:\Users\<win-user>\.claude\` | Memory for this project: `projects\c--Users-<win-user>-Desktop-playground-TUA-Bench\memory\` (16 files). The folder name comes from the project path, so keep the same path on the new PC, or rename the folder to match the new path |
+| Harbor git copy | `C:\Users\<win-user>\Desktop\playground\harbor` | Pushed; clone or copy |
+| WSL home (Ubuntu) | `/home/<win-user>/work/` (158 MB without the two repo copies), `~/.config/litellm/` (ChatGPT login), `~/.local/bin/uv` | Easiest: export the whole distro (section 3) |
 | Secrets | `.env.agnes` in the repo copies | Copy by hand; never commit |
 | Docker images | Django and TUA task images | Not needed: harbor rebuilds them. Do not touch other users' images |
 
@@ -36,14 +36,14 @@ wsl --export Ubuntu D:\ubuntu-tua.tar
 wsl --import Ubuntu C:\WSL\Ubuntu D:\ubuntu-tua.tar
 ```
 
-Then set the default user to `yongz` (`/etc/wsl.conf`, `[user] default=yongz`). Install Docker Desktop with WSL
+Then set the default user to `<win-user>` (`/etc/wsl.conf`, `[user] default=<win-user>`). Install Docker Desktop with WSL
 integration.
 
 Option B: rebuild WSL.
 
 ```
-git clone -b time-aware-plugin https://github.com/yongzane00/TUA-Bench ~/work/TUA-Bench
-git clone -b time-aware-plugin https://github.com/yongzane00/harbor.git ~/work/harbor   # pyproject expects ../harbor
+git clone -b time-aware-plugin https://github.com/<win-user>ane00/TUA-Bench ~/work/TUA-Bench
+git clone -b time-aware-plugin https://github.com/<win-user>ane00/harbor.git ~/work/harbor   # pyproject expects ../harbor
 curl -LsSf https://astral.sh/uv/install.sh | sh
 cd ~/work/TUA-Bench && uv sync                                    # venv with editable harbor
 mkdir -p ~/work/docker-config && echo '{"credsStore": "desktop.exe"}' > ~/work/docker-config/config.json
@@ -51,6 +51,9 @@ sudo apt install tmux
 ```
 
 In both options:
+- A fresh `git clone` shows placeholders such as `<qwen36-vllm-host>` and `<win-user>`: the local `redact` filter
+  (`git config --get-regexp filter.redact` on the old PC) restores them. Copying the repo folder keeps it in `.git/config`;
+  after a fresh clone, add both filter lines to `.git/config` and run `git checkout -- .`.
 - Windows copy of the repo at `C:\Users\<user>\Desktop\playground\TUA-Bench` (results go there, see `CLAUDE.md`).
 - If the Windows user or path changes, update `CLAUDE.md`, the redact filter (`.gitattributes`, `.git/config`) and
   `TUA_JOBS` in the run scripts.

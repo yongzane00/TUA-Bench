@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Time-Aware Harness: Progress Report</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --ink:#1f2328; --muted:#59636e; --rule:#d0d7de; --head:#f3f5f7; --accent:#2458c6; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); background:#fff; font-size: 10pt; line-height: 1.42; margin: 0; }
+  h1 { font-size: 18pt; margin: 0 0 2mm; }
+  h2 { font-size: 13pt; margin: 7mm 0 2mm; padding-bottom: 1mm; border-bottom: 1.5px solid var(--accent); break-after: avoid; }
+  h3 { font-size: 10.5pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+  p { margin: 1.5mm 0; }
+  .meta { color: var(--muted); margin-bottom: 4mm; }
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm; font-size: 8.8pt; break-inside: avoid; }
+  th, td { border: 1px solid var(--rule); padding: 1.2mm 1.8mm; text-align: left; vertical-align: top; }
+  th { background: var(--head); font-weight: 600; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  figure { margin: 3mm 0; break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; }
+  figcaption { font-size: 8.6pt; color: var(--muted); text-align: left; margin-top: 1mm; }
+  .box { border: 1px solid var(--rule); border-left: 4px solid var(--accent); background: #f8fafc; padding: 2.5mm 3.5mm; margin: 3mm 0; break-inside: avoid; }
+  ul, ol { margin: 1mm 0 2mm; padding-left: 6mm; }
+  li { margin: 0.6mm 0; }
+  code { font-family: Consolas, monospace; font-size: 8.6pt; background: #f3f5f7; padding: 0 1mm; border-radius: 2px; }
+  .pb { break-before: page; }
+  .small { font-size: 8.6pt; color: var(--muted); }
+  b.yes { color: #1a7f37; } b.no { color: #a40e26; } b.mid { color: #9a6700; }
+</style>
+</head>
+<body>
+
+<h1>Time-Aware Harness: Progress Report on the Implementation Plan</h1>
+<div class="meta">Yong Zane (G2609811F) &middot; for Prof. Bo An &middot; 26 November 2026 &middot; covers 1 to 26 November 2026,
+following the plan <i>Time-Aware Harness 落地导向下一步工作计划</i> (1 November 2026)</div>
+
+<div class="box">
+<b>Summary.</b>
+<ol>
+<li><b>Showing the agent its remaining time increases deliveries on held-out tasks with a second agent.</b> On 40
+held-out code-repair tasks, Claude Code (unchanged, run through my budget proxy) solved 102 of 120 trials with the
+clock shown and 87 of 120 with it hidden: +15, 95% CI +6 to +24. The decision rule was fixed before the run.</li>
+<li><b>On the 80 held-out TUA-Bench tasks the direction is the same but the interval touches zero.</b> terminus-2: 106
+vs 95 of 240, +11 (-1 to +24). By the frozen rule this is "no harm", not "holds". Pooled over all 120 TUA tasks:
++14 of 360 (+0 to +28). Mean reward: +0.055 (+0.003 to +0.110).</li>
+<li><b>The gain comes from more attempts finishing before the deadline, not from better work inside an attempt.</b>
+With the clock, 11 more of 60 attempts finish on their own in both harnesses. Claude Code solves 10 of those 11.
+terminus-2 solves 6 of 11 and declares "done" too early on the rest.</li>
+<li><b>Deadline stop.</b> The plugin now stops within 5 s of the deadline (P95), the plan's engineering target. The
+worst case I found, a stop during a 26-process test run, went from 10 to 13 s late to 3.7 to 4.5 s late.</li>
+<li><b>Negative results.</b> No single feedback level (I1 to I3) beat the hidden arm on its own. The clock does not
+make the first deliverable earlier (H2). It does not help more when replies are slower (latency test). A wrap-up
+notice (P) adds nothing over the clock (H3). A same-model review before "done" does not help (two versions).</li>
+<li><b>Open items.</b> Business tasks need a partner team. The hosted-API replication needs an API budget.</li>
+</ol>
+</div>
+
+<h2>1. Status against the plan</h2>
+<table style="break-inside:auto">
+<tr><th>Plan item (page)</th><th>Status</th><th>Result</th></tr>
+<tr><td>Week-1 items: task contract, 10 reproducible tasks, data split, budget and logging spec, first configs (p2, p11)</td><td><b class="yes">Done</b></td><td>Code-repair pilot on SWE-bench Django tasks: 20 dev + 40 held-out, split by date; all 60 tasks in use reproduce (reference fix 1, no change 0; 2 broken candidates excluded and replaced); contract, logging spec, event log</td></tr>
+<tr><td>Framework middleware, adapters (p3)</td><td><b class="yes">Done</b></td><td>Package <code>time-budget</code> 0.2.0: core, Harbor agent, LangChain middleware, and a proxy that works with any agent through its model URL (three API formats)</td></tr>
+<tr><td>I0 to I3 feedback ablation, 480 trials (p6)</td><td><b class="mid">Done, uncertain</b></td><td>No level beats hidden with a CI above 0; I3 kept, as the frozen rule says (section 3.2)</td></tr>
+<tr><td>Wrap-up control P (p4, H3)</td><td><b class="mid">Done, no gain</b></td><td>P = full: 45 vs 45 of 60; not adopted as default (section 3.3)</td></tr>
+<tr><td>Timeliness: P95 lateness at most 5 s (p4, p7)</td><td><b class="yes">Met</b></td><td>P95 0.4 to 3.3 s in the batches; worst case fixed (section 4)</td></tr>
+<tr><td>Latency intervention +5 s / +20 s (p5)</td><td><b class="mid">Done, null</b></td><td>No evidence that the clock helps more when replies are slower (section 3.4)</td></tr>
+<tr><td>H1, H2 (p5)</td><td><b class="mid">H1 partly, H2 not supported</b></td><td>Section 3.6</td></tr>
+<tr><td>Second harness (p3)</td><td><b class="yes">Done, holds on held-out</b></td><td>Claude Code: +9 of 60 twice on dev, +15 of 120 on held-out (section 3.5)</td></tr>
+<tr><td>Held-out 80 TUA tasks, full 120 (p6)</td><td><b class="mid">Done, "no harm"</b></td><td>+11 of 240 (-1 to +24) (section 3.1)</td></tr>
+<tr><td>Engineering checks and handover package (p11)</td><td><b class="yes">Done</b></td><td>8 of 8 checks passed (section 5)</td></tr>
+<tr><td>Self-hosted cost (p9)</td><td><b class="yes">Done</b></td><td>Server-hours per solved task (section 3.7)</td></tr>
+<tr><td>Hosted API replication (p9)</td><td><b class="no">Not run</b></td><td>No API budget</td></tr>
+<tr><td>Business tasks, shadow run, pilot (p2, p8, p11)</td><td><b class="no">Needs a partner</b></td><td>Stand-in: a task miner for any Python repo; 6 of 8 tasks mined from marshmallow reproduce</td></tr>
+<tr><td>Cost and turn budgets, stronger model (p6, p10)</td><td>Deferred</td><td>As the plan advises, until the time plugin is settled</td></tr>
+</table>
+
+<h2>2. Setup</h2>
+<h3>2.1 What the plugin does</h3>
+<p>The plugin gives the agent a time budget and enforces it. Each part can be switched on alone:</p>
+<table>
+<tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Feedback level (<code>feedback</code>)</td><td>I0 <i>hidden</i>: nothing shown, same stop. I1 <i>once</i>: the budget stated at the start. I2 <i>clock</i>: plus time used and left on every turn. I3 <i>full</i>: plus last reply time, tokens per second, and how many turns fit at the recent pace.</td></tr>
+<tr><td>Wrap-up notice (P, <code>finalize_reserve_sec</code>)</td><td>One notice when time left is at most the recent turn length plus a reserve (120 s, the P90 of grading time).</td></tr>
+<tr><td>Hard deadline (<code>hard_deadline</code>, <code>interrupt_at_stop</code>)</td><td>Cancels the reply still running at the deadline, cuts command waits, sends Ctrl-C (then SIGKILL) to the running command, and saves <code>git diff</code> as the deliverable.</td></tr>
+<tr><td>Report request</td><td>Asks every arm (hidden included) for the contract's report: tests run and their results, what changed, what is unverified.</td></tr>
+<tr><td>Proxy (<code>time_budget.proxy</code>)</td><td>Sits at the agent's model URL. It adds the same feedback to each request, times each reply, cuts the reply at the deadline, and lowers each shell tool's timeout to the time left. It needs no change to the agent.</td></tr>
+</table>
+
+<h3>2.2 Tasks, models and statistics</h3>
+<table>
+<tr><th>Set</th><th>Tasks</th><th>Budget</th><th>Agents</th></tr>
+<tr><td>TUA-Bench dev</td><td>The 40-task subset from the course project</td><td>2400 s (sweep 1200 to 3600 s)</td><td>terminus-2 (Harbor), hidden vs shown</td></tr>
+<tr><td>TUA-Bench held-out</td><td>The other 80 tasks (14 easy, 63 medium, 3 hard), never used before batch 6</td><td>2400 s</td><td>terminus-2</td></tr>
+<tr><td>Code-repair pilot dev</td><td>20 SWE-bench Django tasks</td><td>900 s, real-time clock</td><td>terminus-2; Claude Code 2.1.322 through the proxy</td></tr>
+<tr><td>Code-repair pilot held-out</td><td>40 Django tasks from a later period (2022-01 to 2023-07), never used before batch 5</td><td>900 s</td><td>Claude Code through the proxy</td></tr>
+</table>
+<p>All runs use <code>qwen3.8-flash-next</code> on our self-hosted vLLM server. For every batch, the arms, sample size,
+primary metric and decision rule were committed to <code>subset/results/analysis-plan.md</code> before its first trial.
+The arms of a batch run side by side, so server load affects all arms alike. Each round started only after 10 minutes
+with no other users on the server. The primary metric is <b>solved trials</b> (reward 1, the plan's qualified delivery). Gaps are
+shown minus hidden. 95% CIs come from a paired bootstrap over tasks (attempts stay with their task; 4000 resamples,
+seed 0). No trial was dropped: infrastructure errors count as failures.</p>
+<p class="small">Decision rule (batches 4 to 6): "holds" if the CI's lower bound is above 0; "no harm" if it is above -3
+per 60 trials; "uncertain" if the interval spans a clear gain and a clear loss; "hurts" if the upper bound is below 0.</p>
+
+<h2 class="pb">3. Results</h2>
+<figure><img src="fig1-all-gaps.png" alt="Forest plot of every shown minus hidden comparison">
+<figcaption>Figure 1. Every shown minus hidden comparison. Each line is the gap in solved trials with its 95% CI, divided by
+the trials per arm so that runs of different size share one axis; the labels give the counts. Filled squares are
+held-out sets, each run once with a locked configuration.</figcaption></figure>
+
+<h3>3.1 TUA-Bench held-out (batch 6) and all 120 tasks</h3>
+<table>
+<tr><th>Measure</th><th class="n">Hidden (I0)</th><th class="n">Shown (I3)</th><th class="n">Gap (95% CI)</th></tr>
+<tr><td><b>Solved (primary)</b></td><td class="n">95 of 240</td><td class="n">106 of 240</td><td class="n"><b>+11 (-1 to +24)</b></td></tr>
+<tr><td>Mean reward (partial credit)</td><td class="n">0.461</td><td class="n">0.517</td><td class="n">+0.055 (+0.003 to +0.110)</td></tr>
+<tr><td>Solved, re-weighted to the 120-task difficulty mix</td><td class="n"></td><td class="n"></td><td class="n">+11.0 (-1.3 to +24.3)</td></tr>
+<tr><td>Solved, trials that ran the task's own solution checker counted as 0</td><td class="n"></td><td class="n"></td><td class="n">+11 (-2 to +25)</td></tr>
+<tr><td>Ended by the time limit</td><td class="n">39 of 240</td><td class="n">18 of 240</td><td class="n"></td></tr>
+<tr><td>$ per solved trial (API-equivalent)</td><td class="n">$0.0643</td><td class="n">$0.0584</td><td class="n"></td></tr>
+<tr><td>All 120 tasks (batch 6 + batch 1)</td><td class="n">141 of 360</td><td class="n">155 of 360</td><td class="n">+14 (+0 to +28)</td></tr>
+</table>
+<p>The point estimate (+11) is close to what the dev runs predicted (+14 of 240), but the lower bound misses 0 by one
+trial, so the frozen verdict is "no harm". The secondary measures all point the same way. Ending by the time limit
+halves (39 to 18), and cost per solved trial is lower. 468 of 480 trials ran with no other users on the server. There
+were 2 errors besides timeouts (one Docker, one tmux), both in the hidden arm, counted as failures. The 40 dev tasks of
+the pooled figure were used during development (plan p6).</p>
+
+<h3>3.2 TUA-Bench budget sweep and feedback ablation (dev tasks)</h3>
+<figure><img src="fig2-budget-sweep.png" alt="Solved and cost per solved by budget">
+<figcaption>Figure 2. Budget sweep (terminus-2, 40 tasks &times; 5 attempts = 200 trials per point; from the course project,
+re-analysed with the plan's paired bootstrap). The shown arm is above the hidden arm at every budget, and cheaper per
+solved trial. At 3600 s the shown arm (104) beats the hidden arm given 12000 s (95), at under a third of the cost
+($9.09 vs $29.48 in total).</figcaption></figure>
+<table>
+<tr><th class="n">Budget</th><th class="n">Hidden</th><th class="n">Shown</th><th class="n">Gap (95% CI)</th><th class="n">$ per solved ratio (95% CI)</th><th>Route A</th><th>Route B</th></tr>
+<tr><td class="n">1200 s</td><td class="n">69 of 200</td><td class="n">81 of 200</td><td class="n">+12 (-2 to +27)</td><td class="n">0.82 (0.64 to 1.03)</td><td>no</td><td>pass</td></tr>
+<tr><td class="n">1800 s</td><td class="n">85 of 200</td><td class="n">91 of 200</td><td class="n">+6 (-4 to +16)</td><td class="n">0.76 (0.61 to 0.94)</td><td>no</td><td>pass</td></tr>
+<tr><td class="n">2400 s</td><td class="n">87 of 200</td><td class="n">99 of 200</td><td class="n">+12 (+0 to +24)</td><td class="n">0.84 (0.64 to 1.09)</td><td>pass</td><td>pass</td></tr>
+<tr><td class="n">3600 s</td><td class="n">87 of 200</td><td class="n">104 of 200</td><td class="n">+17 (+5 to +31)</td><td class="n">0.71 (0.56 to 0.92)</td><td>pass</td><td>pass</td></tr>
+</table>
+<p class="small">Routes A and B are the plan's thresholds (p7), applied after the fact to runs made before the plan, so they
+describe and do not decide.</p>
+
+<figure><img src="fig3-ablation.png" alt="Ablation I0 to I3">
+<figcaption>Figure 3. Feedback ablation (batch 1; 40 tasks &times; 3 rounds, 2400 s; the server was shared with other users
+then). Gaps against I0: I1 +6 (-3 to +16), I2 +5 (-4 to +14), I3 +3 (-4 to +10).</figcaption></figure>
+<p>No feedback level has a CI above 0, so by the frozen rule the ablation is "uncertain" and the full meter (I3) stays,
+because it is the level validated in the 5-attempt runs. Two things are clear even so. The per-turn clock (I2, I3)
+cuts endings by the time limit by about a third (37 to 26-28 of 120). The full meter has the lowest cost per solved
+trial ($0.0580 vs $0.0789). Before the batch, I estimated a CI of about &plusmn;9 of 120 around an expected effect of
+about +7, so this outcome was the likely one.</p>
+
+<h3>3.3 Code-repair pilot with terminus-2: wrap-up control P (batch 2)</h3>
+<table>
+<tr><th>Arm (60 trials each)</th><th class="n">Solved</th><th class="n">Ended by time</th><th class="n">Wrong "done"</th><th class="n">False verification claims</th><th class="n">$ per solved</th><th class="n">P95 lateness</th></tr>
+<tr><td>Hidden</td><td class="n">41</td><td class="n">19</td><td class="n">6 of 42</td><td class="n">5 of 42</td><td class="n">$0.0254</td><td class="n">1.8 s</td></tr>
+<tr><td>Shown (full)</td><td class="n">45</td><td class="n">9</td><td class="n">11 of 51</td><td class="n">3 of 51</td><td class="n">$0.0237</td><td class="n">2.1 s</td></tr>
+<tr><td>Shown + wrap-up notice (P)</td><td class="n">45</td><td class="n">12</td><td class="n">6 of 50</td><td class="n">5 of 50</td><td class="n">$0.0208</td><td class="n">3.3 s</td></tr>
+</table>
+<p>Shown vs hidden: +4 (-1 to +10). P vs shown: +0 (-5 to +6). P fails the frozen week-4 rule (lower bound not above
+-3; more false claims than full), so the wrap-up notice stays off by default (plan H3: not supported). A blind check of the 143 final reports, with reviewers
+who did not see the arm, found that the clock does not raise false verification claims (3 of 51, the fewest). The
+full arm's extra wrong "done" declarations are reports whose stated checks were real but whose fix failed the hidden
+tests.</p>
+
+<h3>3.4 Latency intervention (batch 3)</h3>
+<figure><img src="fig6-latency.png" alt="Latency intervention">
+<figcaption>Figure 4. An extra wait after every model reply, counted in the 900 s budget (terminus-2, 20 dev tasks, 60
+trials per arm; the 0 s arms are batch 2).</figcaption></figure>
+<p>The gap is +4 at 0 s, +4 at +5 s and -2 at +20 s. The change from 0 s to +20 s is -6 (-12 to +0). Under the frozen rule there is
+no evidence that the clock helps more when replies are slower. At +20 s both arms run out of time equally often, so the
+clock has no endings left to save. A check using natural speed differences between trials agrees.</p>
+
+<h3>3.5 Second harness: Claude Code through the proxy (batches 4 and 5)</h3>
+<table>
+<tr><th>Run</th><th class="n">Hidden</th><th class="n">Shown</th><th class="n">Gap (95% CI)</th><th>Verdict</th><th class="n">Lateness P95 (hidden / shown)</th></tr>
+<tr><td>Batch 4: 20 dev tasks</td><td class="n">34 of 60</td><td class="n">43 of 60</td><td class="n">+9 (+2 to +17)</td><td>carries over</td><td class="n">457 / 416 s *</td></tr>
+<tr><td>Repeat, web tools off</td><td class="n">36 of 60</td><td class="n">45 of 60</td><td class="n">+9 (+4 to +15)</td><td>carries over</td><td class="n">0.4 / 0.5 s</td></tr>
+<tr><td><b>Batch 5: 40 held-out tasks</b></td><td class="n">87 of 120</td><td class="n">102 of 120</td><td class="n"><b>+15 (+6 to +24)</b></td><td><b>holds</b></td><td class="n">1.0 / 0.4 s</td></tr>
+</table>
+<p class="small">* Claude Code's WebFetch tool sends its own model requests, which ran on a separate clock and could finish long after
+the deadline. The locked configuration turns WebFetch and WebSearch off in both arms.</p>
+<p>The agent code was not changed. The proxy matched 120 of 120 trials per arm to their own clock. In batch 5 the
+model server served only our 4 concurrent trials in every round. Mean reward was 0.850 vs 0.725.</p>
+
+<h3>3.6 Why it helps: mechanism, H1 and H2</h3>
+<figure><img src="fig5-endings.png" alt="How attempts end">
+<figcaption>Figure 5. How the 60 attempts per arm end (code-repair dev tasks; Claude Code without web tools, and terminus-2 in
+batch 2).</figcaption></figure>
+<p>For Claude Code, the solve rate within each kind of ending is the same in both arms: almost every finished attempt
+is solved (25 of 26, 35 of 37), and about 1 in 3 attempts cut at the deadline (11 of 34, 10 of 23). The clock moves 11 attempts from "cut at the deadline" to "finished"
+in both harnesses. Claude Code solves 10 of these 11, because it tests its own work during the run. terminus-2 solves 6 of 11 and declares "done" on wrong
+fixes more often. So the plugin changes when the agent stops, not how well it codes. This matches the plan's
+fallback wording for H2.</p>
+<table>
+<tr><th>Hypothesis (plan p5)</th><th>Test</th><th>Result</th></tr>
+<tr><td>H1: the clock helps tasks the agent can do but runs out of time on</td><td>Task classes from other base runs (capable = solved at 12000 s; time-limited = timed out in 3 of 5 at 3600 s)</td><td>At 2400 s the gain sits in capable, time-limited tasks (6 to 14 of 30). At 1200 s it moves to tasks that become time-limited at the short budget (+15 of 105). Tasks never solved gain nothing. The latency form of H1 was not supported (3.4)</td></tr>
+<tr><td>H2: feedback brings the deliverable earlier</td><td>Time of the first "task complete" declaration</td><td><b>Not supported.</b> The shown arm declares later at first and overtakes only near the deadline (Figure 6)</td></tr>
+<tr><td>H3: wrap-up control beats clock only</td><td>Batch 2</td><td><b>Not supported</b> (3.3)</td></tr>
+</table>
+<figure><img src="fig4-declarations.png" alt="Declarations by time" style="max-width:72%">
+<figcaption>Figure 6. Trials that had declared the task complete by a given time (TUA dev, 2400 s, 200 trials per arm).
+The other budgets show the same pattern.</figcaption></figure>
+<p>Other checks: (a) no deadline filler: in the last 300 s the shown arm has fewer wait-only and repeated steps than
+the hidden arm at every budget (2400 s: 11 vs 25 of its steps wait-only). On the Clock reports filler with its trained agents. (b) The second curve (plan p5):
+from 1200 s to 3600 s the shown arm gains +23 and the hidden arm +18 of 200, difference +5 (-14 to +25). The clock
+raises the level at each budget; it does not make extra time more useful. (c) The two arms of each pair ran at the
+same model speed (16.9 vs 16.8 tokens per second at 2400 s).</p>
+
+<h3>3.7 Self-hosted cost (plan p9)</h3>
+<table>
+<tr><th class="n">Budget</th><th class="n">Server-hours per solved, hidden</th><th class="n">Shown</th><th class="n">Ratio</th></tr>
+<tr><td class="n">1200 s</td><td class="n">0.187</td><td class="n">0.166</td><td class="n">0.89</td></tr>
+<tr><td class="n">1800 s</td><td class="n">0.190</td><td class="n">0.162</td><td class="n">0.85</td></tr>
+<tr><td class="n">3600 s</td><td class="n">0.271</td><td class="n">0.203</td><td class="n">0.75</td></tr>
+<tr><td class="n">12000 s (hidden only)</td><td class="n">0.421</td><td class="n"></td><td class="n"></td></tr>
+</table>
+<p class="small">Server-hours: the server's busy time in the run's window times the run's share of its output tokens (per-second
+history of the vLLM server). Turning these into dollars needs the GPU count and a price per GPU-hour from the server owner.</p>
+
+<h3>3.8 Check before "done" (beyond the plan; dropped)</h3>
+<p>Because terminus-2 converts its extra finishes worse, I tested a review step before "done": a second call to the same model
+judges the change, and FAIL sends its reasons back. H12 showed the reviewer only the diff and the screen: 45 vs 44 of 60,
++1 (-5 to +7); it said PASS 42 times and FAIL 0 times (6 of the PASSes on wrong fixes). H13 let the reviewer run one
+test command first: 42 vs 45 of 60, -3 (-7 to +1); FAIL 1 of 44, and the check's time pushed endings by the time
+limit from 11 to 21. A same-model review does not help here. What helped is an agent that tests its own work during the
+run.</p>
+
+<h2>4. Deadline enforcement</h2>
+<figure><img src="fig7-lateness.png" alt="Lateness by version" style="max-width:82%">
+<figcaption>Figure 7. Worst case found in batch 3: a stop during a 26-worker test run (scripted self-test, 3 trials per
+version). Each <code>docker exec</code> took 4 to 9 s under that load, so v25 starts a timer inside the container that sends
+Ctrl-C at the deadline itself.</figcaption></figure>
+<table>
+<tr><th>Run</th><th class="n">P95 lateness after the deadline</th></tr>
+<tr><td>Before the hard deadline (TUA runs, stop only between turns)</td><td class="n">394 to 1200 s</td></tr>
+<tr><td>Batch 2, terminus-2, three arms</td><td class="n">1.8 to 3.3 s</td></tr>
+<tr><td>Batch 3: 2 of 4 arms missed (stops during parallel test runs); fixed in v25</td><td class="n">2.9 to 19.5 s</td></tr>
+<tr><td>Claude Code via the proxy, web tools off (dev / held-out)</td><td class="n">0.4 to 0.5 s / 0.4 to 1.0 s</td></tr>
+</table>
+<p>Two clock issues were found and fixed. The event loop's monotonic clock runs slow inside WSL, so deadlines now
+re-read a real-time budget clock every 0.5 s. A stream cut inside a tool call could leave the agent with half a tool
+call, so tool-call pieces are now held until the reply is complete. On vLLM a cancelled reply leaves the server within 0.5 s,
+so the hard deadline also frees the shared server. Hosted APIs were not checked and may still bill the cut tokens.</p>
+
+<h2>5. Engineering checks and handover (plan p11)</h2>
+<table>
+<tr><th>Check</th><th>Evidence</th></tr>
+<tr><td>Concurrent tasks isolated</td><td>3 concurrent trials kept separate clocks; the proxy kept 2 Claude Code trials on one URL apart</td></tr>
+<tr><td>Retry timing</td><td>A failed model call is counted but is not a turn; tests in the loop and the proxy</td></tr>
+<tr><td>Process recovery</td><td>Budget state resumes after a restart (tests)</td></tr>
+<tr><td>Long tool cancellation</td><td>Hard deadline, Ctrl-C/SIGKILL, tool timeouts lowered by the proxy; live checks</td></tr>
+<tr><td>Tool failure</td><td>Error returned to the model, budget keeps counting (tests)</td></tr>
+<tr><td>Saved deliverable at the stop</td><td><code>git diff</code> and status saved in every stopped trial</td></tr>
+<tr><td>Complete tool-call protocol</td><td>Never half a call after a cut (three API formats)</td></tr>
+<tr><td>Plugin off = baseline</td><td>Hidden mode sends exactly the stock agent's prompts (3 of 3 identical)</td></tr>
+</table>
+<p>The handover items are in the repositories: an installable package with a version table, examples for Harbor, LangChain,
+Claude Code and Codex, a README with the stop semantics, nine known failure modes and how to turn the plugin off,
+task lists, one success and one timeout trajectory, all analysis scripts and configs, and the frozen analysis plan.
+Unit tests: 66 of 66 for the agent, 55 of 55 for the package.</p>
+
+<h2>6. Position against related work</h2>
+<table>
+<tr><th>Point</th><th>On the Clock (Wang et al., arXiv 2610.10833)</th><th>This work</th></tr>
+<tr><td>Control arm</td><td>No hidden-budget arm with the same stop; their no-clock baseline used 161% of its budget</td><td>Hidden arm with the same stop, so only the information differs</td></tr>
+<tr><td>Effect on quality</td><td>Keeps to budget "without measurable loss"; agents do not turn extra time into better results</td><td>Quality rises at a fixed budget (Figure 1); I also find no gain from extra time (3.6b), which agrees with them</td></tr>
+<tr><td>Agents</td><td>Their own harness, with RL training</td><td>No training; two unchanged production agents (terminus-2, Claude Code), plus Codex smoke tests</td></tr>
+<tr><td>Long generations</td><td>Stated limit: feedback only between generations</td><td>Hard deadline cancels the running reply and the running command; P95 under 5 s</td></tr>
+<tr><td>Generality</td><td>One harness</td><td>Proxy at the model URL: any agent, no code change</td></tr>
+<tr><td>Evaluation</td><td>One benchmark</td><td>Two task families, held-out sets, rules frozen before each run</td></tr>
+</table>
+<p>A possible framing, in the plan's words: <i>when does budget feedback raise qualified deliveries under real deadlines,
+and why</i>. The evidence says it helps when attempts are cut at the deadline and the agent can check its own work.
+It does not help when replies are much slower, and it does not make extra time more useful.</p>
+
+<h2>7. Limitations</h2>
+<ul>
+<li>One model (qwen3.8-flash-next, self-hosted). Earlier Qwen3.6 runs showed the same direction but gaps inside the noise.</li>
+<li>The TUA held-out result is "no harm", not "holds". The ablation (batch 1) ran while other users shared the server.</li>
+<li>Code-repair tasks are public SWE-bench tasks. They stand in for business tasks and do not show business value (plan p2).</li>
+<li>Dollar figures are API-equivalent prices for a self-hosted model. No hosted API was billed.</li>
+<li>TUA runs use the monotonic clock, as the course project did. The pilot uses a real-time clock.</li>
+<li>Both held-out sets are now used up. Any new configuration needs new held-out tasks.</li>
+</ul>
+
+<h2>8. Next steps and requests</h2>
+<ol>
+<li><b>Partner team (plan p2, p8, p11).</b> The pilot contract, logging and task miner are ready. I need one team and
+about 2 hours a week of an engineer to collect 60 historical fixes, review patches blind and run the shadow test.</li>
+<li><b>Hosted-API budget (plan p9).</b> The plan's 20 tasks &times; 2 arms &times; 3 rounds = 120 trials. I have no budget for it.</li>
+<li><b>Next experiment (needs your view).</b> Option A: test the enforced package (clock + wrap-up + hard stop) against the
+clock alone on the 40 TUA dev tasks. Option B: start writing up the current results, using your plan's research question.</li>
+</ol>
+
+</body>
+</html>

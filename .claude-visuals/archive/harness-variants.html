@@ -1,0 +1,470 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Harness Variants</title><style>
+:root{--bg:#fff;--fg:#1b1b1b;--muted:#555;--card:#f6f6f4}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#eee;--muted:#aaa;--card:#202020}}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;margin:0 auto;max-width:1100px;padding:16px}
+section{background:var(--card);border-radius:10px;padding:12px 16px;margin:16px 0;overflow-x:auto}
+.intro{color:var(--muted);white-space:pre-wrap}.dia svg{max-width:100%;height:auto}</style></head><body>
+<h1>terminus-2 harness variants</h1>
+<section id="overview"><h2>overview</h2><p class="intro"># Harness variants: which step of the H0 loop each one changes
+
+Read it as a table. Left: the stock terminus-2 (H0) steps, top to bottom; steps 2 to 5 repeat every
+turn. Right: the variants that change that step. Colours match the results plot. H7–H9 share one
+meter and differ only in which budgets they show and enforce (H7 time, H8 cost, H9 both plus the
+turn number). Each variant has its own file (`H1.md` ... `H9.md`, `H0-timeout12000.md`).</p><div class="dia"></div><script type="text/plain" class="src">block-beta
+    columns 4
+    t0["H0 step (stock terminus-2)"] t1["changed by"]:3
+
+    s1["1 Start<br/>prompt = system prompt + task + first screen"]
+    v1a["H5: BEFORE snapshot of the machine"] v1b["H6: + 'you have 40 turns'"] v1c["H7-H9: + 'your budget is 2400 s / $0.048 / both'"]
+
+    s2["2 Model turn (repeats)<br/>reply = analysis, plan, keystrokes, duration"]
+    n2["no variant"]:3
+
+    s3["3 Run (repeats)<br/>type keystrokes, sleep 'duration' (max 60 s)"]
+    v3a["H3: wait until bash shows its prompt again (max 180 s)"]:3
+
+    s4["4 Observe (repeats)<br/>read the screen text"]
+    v4a["H6: '[Turn N of 40]' on top"] v4b["H7-H9: budget meter on top: time or dollars used and left, speed, tokens, turns that still fit"]:2
+
+    s5["5 Remember (repeats)<br/>history = every reply + every screen, reasoning dropped"]
+    v5a["H2: keep the reasoning"] v5b["H4: last 3 screens verbatim, older ones summarized"]:2
+
+    s6["6 Says done<br/>'Are you sure?' + screen, model confirms"]
+    v6a["H1: + the task instruction again"] v6b["H5: AFTER snapshot, verifier judges the diff, FAIL sends reasons back"]:2
+
+    s7["7 Ends and is graded<br/>done, or the 2400 s clock runs out"]
+    v7a["H0 long: clock 12000 s"] v7b["H6: also after 40 turns"] v7c["H7-H9: also when the time or cost budget is used up"]
+
+    classDef head fill:none,stroke:none,font-weight:bold
+    classDef step fill:#f2f2f0,stroke:#888888,color:#111
+    classDef none fill:none,stroke:#bbbbbb,stroke-dasharray:4 3,color:#888888
+    classDef h1 fill:#dbe8ff,stroke:#2a5bd7,color:#111
+    classDef h2 fill:#ffe4cc,stroke:#d9730d,color:#111
+    classDef h3 fill:#ccf2ef,stroke:#0f8a80,color:#111
+    classDef h4 fill:#e6e1ff,stroke:#4a3aa7,color:#111
+    classDef h5 fill:#fbe0ea,stroke:#d55181,color:#111
+    classDef h6 fill:#d9f0d9,stroke:#008300,color:#111
+    classDef hb fill:#fdf0cc,stroke:#b27600,color:#111
+    classDef ht fill:#eeeeee,stroke:#666666,color:#111
+    class t0,t1 head
+    class s1,s2,s3,s4,s5,s6,s7 step
+    class n2 none
+    class v6a h1
+    class v5a h2
+    class v3a h3
+    class v5b h4
+    class v1a,v6b h5
+    class v1b,v4a,v7b h6
+    class v1c,v4b,v7c hb
+    class v7a ht
+</script></section>
+<section id="H0"><h2>H0</h2><p class="intro"># H0: stock terminus-2 (the baseline)
+
+The unmodified harness that every variant is compared against. Each turn, the model replies with
+its analysis, a plan and keystrokes plus a `duration`. The harness types the keystrokes into a tmux
+shell, sleeps for that duration (at most 60 s) and sends back the screen text. The history keeps
+every reply and every screen, with the model&#x27;s reasoning dropped. When the model sets
+`task_complete`, the harness asks &quot;Are you sure?&quot; once. A second `task_complete` ends the trial, and
+the tests then grade the final machine. The agent time limit is 2400 s; the tests also run when it
+expires.</p><div class="dia"></div><script type="text/plain" class="src">sequenceDiagram
+    autonumber
+    participant H as Harness (terminus-2)
+    participant C as Container (task env)
+    participant M as Main model
+    participant G as Grader (tests)
+
+    H->>C: start tmux shell
+    H->>M: system prompt + task + first screen
+    loop each turn
+        M->>H: analysis, plan, keystrokes
+        H->>C: type keystrokes, wait
+        C-->>H: screen text
+        H->>M: screen text
+    end
+    M->>H: task_complete = true
+    H->>M: "Are you sure?" + screen text
+    M->>H: task_complete = true (confirms)
+    H->>G: run tests on final env
+    G-->>H: reward
+</script></section>
+<section id="H1"><h2>H1</h2><p class="intro"># H1: the completion check restates the instruction (`terminus_2_harness1.py`)
+
+Only the &quot;Are you sure?&quot; step changes (shaded). Before it confirms, the model sees the original
+task again, so it compares its work with what was asked rather than with what it remembers.</p><div class="dia"></div><script type="text/plain" class="src">sequenceDiagram
+    autonumber
+    participant H as Harness (H1)
+    participant C as Container (task env)
+    participant M as Main model
+    participant G as Grader (tests)
+
+    H->>C: start tmux shell
+    H->>M: system prompt + task + first screen
+    loop each turn
+        M->>H: analysis, plan, keystrokes
+        H->>C: type keystrokes, wait
+        C-->>H: screen text
+        H->>M: screen text
+    end
+    M->>H: task_complete = true
+    rect rgba(42, 91, 215, 0.15)
+        H->>M: screen text + "Here is the task you were given: (full instruction)<br/>Are you sure what you did follows these instructions?"
+    end
+    alt model confirms
+        M->>H: task_complete = true
+        H->>G: run tests on final env
+        G-->>H: reward
+    else model finds a gap
+        M->>H: more keystrokes (back to the turn loop)
+    end
+</script></section>
+<section id="H2"><h2>H2</h2><p class="intro"># H2: reasoning kept in the history (`interleaved_thinking: true`)
+
+Stock terminus-2 sends back only the model&#x27;s visible replies from earlier turns and drops their
+reasoning. H2 keeps each turn&#x27;s reasoning in the chat history (shaded), so the model can see why it
+did what it did. On Qwen3.6 this also needs `chat_template_kwargs.preserve_thinking: true`;
+without it the chat template strips the reasoning anyway. The cost is a much longer prompt on
+every turn.</p><div class="dia"></div><script type="text/plain" class="src">sequenceDiagram
+    autonumber
+    participant H as Harness (H2)
+    participant C as Container (task env)
+    participant M as Main model
+    participant G as Grader (tests)
+
+    H->>C: start tmux shell
+    H->>M: system prompt + task + first screen
+    loop each turn
+        M->>H: reasoning + analysis, plan, keystrokes
+        rect rgba(217, 115, 13, 0.15)
+            Note over H: the history keeps the reasoning too<br/>(H0 keeps only the visible reply)
+        end
+        H->>C: type keystrokes, wait
+        C-->>H: screen text
+        H->>M: whole history incl. all earlier reasoning + screen text
+    end
+    M->>H: task_complete = true
+    H->>M: "Are you sure?" + screen text
+    M->>H: task_complete = true (confirms)
+    H->>G: run tests on final env
+    G-->>H: reward
+</script></section>
+<section id="H3"><h2>H3</h2><p class="intro"># H3 &quot;Listen&quot;: wait for bash&#x27;s completion signal (`terminus_2_harness3.py`)
+
+H0 types a command, sleeps for the `duration` the model guessed (at most 60 s), then reads the
+screen whether or not the command has finished. H3 installs a bash prompt hook (PROMPT_COMMAND).
+Bash runs it each time a command finishes and the prompt returns, and the harness reads the
+screen as soon as that happens (shaded). The wait is capped by `max_wait_sec` = 180 s.
+
+Known bug: one exec both sends the keystrokes and waits, so its command line contains the
+keystrokes. An agent&#x27;s `pkill -f &lt;pattern&gt;` can match it and kill the harness&#x27;s own wait.
+The fix is pending.</p><div class="dia"></div><script type="text/plain" class="src">sequenceDiagram
+    autonumber
+    participant H as Harness (H3)
+    participant C as Container (bash in tmux)
+    participant M as Main model
+    participant G as Grader (tests)
+
+    H->>C: start tmux shell
+    rect rgba(15, 138, 128, 0.15)
+        H->>C: install prompt hook (PROMPT_COMMAND)
+        Note over C: not bash? stock H0 behaviour for the whole trial
+    end
+    H->>M: system prompt + task + first screen
+    loop each turn
+        M->>H: analysis, plan, keystrokes
+        rect rgba(15, 138, 128, 0.15)
+            H->>C: type keystrokes
+            alt command ends with Enter
+                C-->>H: prompt is back (ms for ls, minutes for a solver)
+            else no prompt within 180 s
+                Note over H: stop waiting, send the stock timeout message,<br/>skip the rest of this turn's commands
+            else keys without Enter (C-c, q, input to a running program)
+                Note over H: next prompt or the model's duration, whichever comes first
+            end
+        end
+        C-->>H: screen text
+        H->>M: screen text
+    end
+    M->>H: task_complete = true
+    H->>M: "Are you sure?" + screen text
+    M->>H: task_complete = true (confirms)
+    H->>G: run tests on final env
+    G-->>H: reward
+</script></section>
+<section id="H4"><h2>H4</h2><p class="intro"># H4: rolling observation window (`terminus_2_harness4.py`)
+
+The prompt keeps only the last 3 terminal outputs word for word. Each older output is replaced by
+a short bullet summary written by a separate call to the same model (shaded). The first message
+(system prompt, task and first screen) and every model reply stay untouched. Each summary starts
+in the background one turn early (prefetch), so the main loop rarely waits. The qwen38 run used
+`summary_reasoning_effort: none`.</p><div class="dia"></div><script type="text/plain" class="src">sequenceDiagram
+    autonumber
+    participant H as Harness (H4)
+    participant C as Container (task env)
+    participant M as Main model
+    participant S as Summarizer (same model, separate call)
+    participant G as Grader (tests)
+
+    H->>C: start tmux shell
+    H->>M: system prompt + task + first screen
+    loop each turn
+        M->>H: analysis, plan, keystrokes
+        H->>C: type keystrokes, wait
+        C-->>H: screen text
+        rect rgba(74, 58, 167, 0.15)
+            H->>S: the screen about to leave the window (in the background)
+            S-->>H: up to 8 bullets
+            Note over H: history = first message + all replies<br/>+ last 3 screens verbatim + older screens as summaries
+        end
+        H->>M: history + screen text
+    end
+    M->>H: task_complete = true
+    H->>M: "Are you sure?" + screen text
+    M->>H: task_complete = true (confirms)
+    H->>G: run tests on final env
+    G-->>H: reward
+</script></section>
+<section id="H5"><h2>H5</h2><p class="intro"># H5 &quot;Snapshot verifier&quot;: before/after snapshot + independent verifier (`terminus_2_harness5.py` + `h5_snapshot.py`)
+
+Before the agent starts, a snapshot script records the machine&#x27;s state: files (with the content of
+small text files and the structure of office files), processes, listening ports, browser tabs,
+desktop windows and settings, and Python packages. The snapshot is kept on the host, where the
+agent cannot change it. When the agent says it is done, the harness takes a second snapshot. A
+verifier then judges the task text plus the diff: a separate call to the same model, with no chat
+history. PASS sends the trial to grading. FAIL sends the verifier&#x27;s reasons and the diff back to
+the agent, which keeps working. After at most 2 checks the trial is graded regardless. Verifier
+tokens are counted in the trial&#x27;s cost. Logs: `agent/env-before.json`, `env-after-N.json`,
+`verifier-checks.json`.</p><div class="dia"></div><script type="text/plain" class="src">sequenceDiagram
+    autonumber
+    participant H as Harness (H5)
+    participant C as Container (task env)
+    participant M as Main model
+    participant V as Verifier model (separate call, no history)
+    participant G as Grader (tests)
+
+    H->>C: start tmux shell
+    H->>C: run snapshot script
+    C-->>H: BEFORE snapshot (files, processes, ports, browser, settings)
+    Note over H: kept on the host,<br/>agent cannot touch it
+    H->>M: system prompt + task + first screen
+    loop each turn
+        M->>H: analysis, plan, keystrokes
+        H->>C: type keystrokes, wait
+        C-->>H: screen text
+        H->>M: screen text
+    end
+    M->>H: task_complete = true
+    H->>C: run snapshot script again
+    C-->>H: AFTER snapshot
+    Note over H: diff = BEFORE vs AFTER<br/>(created, modified, deleted,<br/>processes, ports, tabs, settings)
+    H->>V: task instruction + diff
+    alt verifier: complete
+        V-->>H: PASS
+        H->>G: run tests on final env
+        G-->>H: reward
+    else verifier: problem found
+        V-->>H: FAIL + reasons
+        H->>M: verifier's reasons + diff, "fix it or explain"
+        M->>H: keeps working (more turns) ... task_complete again
+        Note over H,V: repeat check, at most N rounds,<br/>then grade regardless
+    end
+</script></section>
+<section id="H6"><h2>H6</h2><p class="intro"># H6 &quot;Turn budget&quot;: 40 turns, with a counter on every turn (`terminus_2_harness6.py`)
+
+The task text tells the model it has 40 turns, and every screen update starts with
+&quot;[Turn N of 40]&quot; (shaded). The model can plan and wrap up in time rather than hitting the time
+limit without warning. After turn 40 the loop stops and the environment is graded as it stands.</p><div class="dia"></div><script type="text/plain" class="src">sequenceDiagram
+    autonumber
+    participant H as Harness (H6)
+    participant C as Container (task env)
+    participant M as Main model
+    participant G as Grader (tests)
+
+    H->>C: start tmux shell
+    rect rgba(76, 138, 28, 0.15)
+        H->>M: system prompt + task + "you have 40 turns" + first screen
+    end
+    loop turn N = 1 to 40
+        M->>H: analysis, plan, keystrokes
+        H->>C: type keystrokes, wait
+        C-->>H: screen text
+        rect rgba(76, 138, 28, 0.15)
+            H->>M: "[Turn N of 40]" + screen text<br/>("(last turn)" on turn 40)
+        end
+    end
+    alt model says done before turn 40
+        M->>H: task_complete = true
+        H->>M: "Are you sure?" + screen text
+        M->>H: task_complete = true (confirms)
+    else all 40 turns used
+        Note over H: the loop stops, no more turns
+    end
+    H->>G: run tests on final env
+    G-->>H: reward
+</script></section>
+<section id="H7"><h2>H7</h2><p class="intro"># H7 &quot;Time budget&quot;: a clock on every turn (`terminus_2_harness7.py`)
+
+The model is told its time budget at the start (default 2400 s). Every screen update begins with a
+clock: time used and time left, how long its last reply took and at what speed (output tokens per
+second), and how many more turns fit at its recent pace (shaded). Nothing else changes. When the
+budget is used up the loop stops and the machine is graded as it stands. Kwarg: `time_budget_sec`;
+the budget is part of the config name (`harness7-time2400-attempt5`).</p><div class="dia"></div><script type="text/plain" class="src">sequenceDiagram
+    autonumber
+    participant H as Harness (H7)
+    participant C as Container (task env)
+    participant M as Main model
+    participant G as Grader (tests)
+
+    H->>C: start tmux shell, start the clock
+    rect rgba(178, 118, 0, 0.15)
+        H->>M: system prompt + task + "you have 2400 s, every update shows the clock" + first screen
+    end
+    loop each turn, while time is left
+        M->>H: analysis, plan, keystrokes
+        H->>C: type keystrokes, wait
+        C-->>H: screen text
+        rect rgba(178, 118, 0, 0.15)
+            H->>M: "[Time 1000 of 2400 s, 1400 s left | last reply 41 s at 38 tok/s | about 17 turns fit]"<br/>+ screen text
+        end
+    end
+    alt model says done in time
+        M->>H: task_complete = true
+        H->>M: "Are you sure?" + screen text
+        M->>H: task_complete = true (confirms)
+    else time budget used up
+        Note over H: loop stops, graded as is
+    end
+    H->>G: run tests on final env
+    G-->>H: reward
+</script></section>
+<section id="H8"><h2>H8</h2><p class="intro"># H8 &quot;Cost budget&quot;: a spend meter on every turn (`terminus_2_harness8.py`)
+
+The model is told its dollar budget for the task at the start. Every screen update begins with a
+spend meter: dollars used and left, tokens used (input / output), how full the context is, and how
+many more turns fit at the cost of its recent turns (shaded). Cost is harbor&#x27;s own per-trial cost,
+so helper calls count too. When the budget is spent the loop stops and the machine is graded as it
+stands. Starting budget: qwen3.8 $0.048, Qwen3.6 $0.26, the 90th-percentile cost of H0&#x27;s solved
+trials. Kwarg: `cost_budget_usd`; the budget is part of the config name (`harness8-cost0.048-attempt5`).</p><div class="dia"></div><script type="text/plain" class="src">sequenceDiagram
+    autonumber
+    participant H as Harness (H8)
+    participant C as Container (task env)
+    participant M as Main model
+    participant G as Grader (tests)
+
+    H->>C: start tmux shell
+    rect rgba(227, 73, 72, 0.15)
+        H->>M: system prompt + task + "you have $0.048 for this task, every update shows the spend" + first screen
+    end
+    loop each turn, while spend is below the budget
+        M->>H: analysis, plan, keystrokes
+        H->>C: type keystrokes, wait
+        C-->>H: screen text
+        rect rgba(227, 73, 72, 0.15)
+            H->>M: "[Cost $0.0150 of $0.0480, $0.0330 left | tokens 182k in / 9.4k out | context 45k of 256k | about 9 turns fit]"<br/>+ screen text
+        end
+    end
+    alt model says done within budget
+        M->>H: task_complete = true
+        H->>M: "Are you sure?" + screen text
+        M->>H: task_complete = true (confirms)
+    else budget spent
+        Note over H: loop stops, graded as is
+    end
+    H->>G: run tests on final env
+    G-->>H: reward
+</script></section>
+<section id="H9"><h2>H9</h2><p class="intro"># H9 &quot;All budget&quot;: time and cost together, plus the turn count (`terminus_2_harness9.py`)
+
+H7 and H8 combined. The model is told both budgets at the start. Every screen update shows the turn
+number, dollars used of the budget, time used of the budget, last reply speed, tokens used, and how
+many turns fit before the tightest budget runs out, and which budget that is (shaded). Turns are
+shown, not capped. The loop stops when either time or cost runs out, and the machine is graded as it
+stands. Kwargs: `time_budget_sec`, `cost_budget_usd`; both budgets are part of the config name
+(`harness9-time2400-cost0.048-attempt5`).</p><div class="dia"></div><script type="text/plain" class="src">sequenceDiagram
+    autonumber
+    participant H as Harness (H9)
+    participant C as Container (task env)
+    participant M as Main model
+    participant G as Grader (tests)
+
+    H->>C: start tmux shell, start the clock
+    rect rgba(110, 60, 150, 0.15)
+        H->>M: system prompt + task + "budgets: 2400 s and $0.048, every update shows both" + first screen
+    end
+    loop each turn, until time or cost runs out
+        M->>H: analysis, plan, keystrokes
+        H->>C: type keystrokes, wait
+        C-->>H: screen text
+        rect rgba(110, 60, 150, 0.15)
+            H->>M: "[Turn 14 | cost $0.0150 of $0.0480 | time 1000 of 2400 s<br/>| last reply 41 s at 38 tok/s | tokens 182k in / 9.4k out | about 9 turns fit, cost runs out first]"<br/>+ screen text
+        end
+    end
+    alt model says done within both budgets
+        M->>H: task_complete = true
+        H->>M: "Are you sure?" + screen text
+        M->>H: task_complete = true (confirms)
+    else time or cost runs out
+        Note over H: loop stops, graded as is
+    end
+    H->>G: run tests on final env
+    G-->>H: reward
+</script></section>
+<section id="H0-timeout12000"><h2>H0-timeout12000</h2><p class="intro"># H0 long timeout: stock terminus-2 with a 12000 s agent time limit
+
+The agent is the same as H0. Only the wall-clock limit changes (shaded): 12000 s instead of
+2400 s. Purpose: test whether the gap to the leaderboard comes from qwen3.8&#x27;s low tokens/s, that
+is, trials still working when the 2400 s limit cut them off.</p><div class="dia"></div><script type="text/plain" class="src">sequenceDiagram
+    autonumber
+    participant H as Harness (H0)
+    participant C as Container (task env)
+    participant M as Main model
+    participant G as Grader (tests)
+
+    H->>C: start tmux shell
+    H->>M: system prompt + task + first screen
+    rect rgba(102, 102, 102, 0.15)
+        Note over H,M: clock: 12000 s (H0: 2400 s)
+    end
+    loop each turn, until done or the clock runs out
+        M->>H: analysis, plan, keystrokes
+        H->>C: type keystrokes, wait
+        C-->>H: screen text
+        H->>M: screen text
+    end
+    alt model finishes in time
+        M->>H: task_complete = true
+        H->>M: "Are you sure?" + screen text
+        M->>H: task_complete = true (confirms)
+    else clock runs out
+        Note over H: agent stopped (timeout)
+    end
+    H->>G: run tests on final env
+    G-->>H: reward
+</script></section>
+<section id="H0-vs-H5"><h2>H0-vs-H5</h2><p class="intro"></p><div class="dia"></div><script type="text/plain" class="src">flowchart LR
+    subgraph H0["H0: stock"]
+        A0[model says done] --> B0["Are you sure? + screen"] --> C0[model confirms] --> D0[graded]
+    end
+    subgraph H5["H5: snapshot + independent verifier"]
+        S5[BEFORE snapshot at start] -.-> X5
+        A5[model says done] --> X5[AFTER snapshot + diff]
+        X5 --> V5{verifier model:<br/>instruction vs diff}
+        V5 -- PASS --> D5[graded]
+        V5 -- FAIL + reasons --> F5[main model keeps working]
+        F5 --> A5
+    end
+</script></section>
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+mermaid.initialize({startOnLoad:false, theme: dark ? "dark" : "default"});
+let ok = 0, bad = [];
+const only = new URLSearchParams(location.search).get("only");
+for (const s of document.querySelectorAll("section")) {
+  if (only && s.id !== only) { s.remove(); continue; }
+  try { const {svg} = await mermaid.render("m_" + s.id.replace(/\W/g, "_"), s.querySelector(".src").textContent);
+        s.querySelector(".dia").innerHTML = svg; ok++; }
+  catch (e) { bad.push(s.id); s.querySelector(".dia").textContent = "Render error: " + e.message; }
+}
+document.title = "RENDERED " + ok + " errors " + bad.length + " " + bad.join(",");
+</script></body></html>

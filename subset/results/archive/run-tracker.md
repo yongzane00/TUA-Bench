@@ -89,14 +89,14 @@ Status as of 2026-10-21 10:52 (`python3 subset/tools/run_tracker.py` refreshes i
 | # | Config | Budget type | Arm | Budget | Status | Run |
 |---|---|---|---|---|---|---|
 | 1 | `harness7-time3600-attempt5` | time | shown (H7) | 3600 s | ✅ **0.571** · $0.0454 | 2026-10-14__13-51-45 |
-| 2 | `harness0-time3600-attempt5` | time | hidden (H0 + cap) | 3600 s | ✅ **0.434** · $0.0542 | 2026-10-15__15-17-05 |
+| 2 | `harness0-time3600-attempt5` | time | hidden (H0 + cap) | 3600 s | ✅ **0.461** · $0.0533 | 2026-10-25__17-48-16 |
 | 3 | `harness7-time1200-attempt5` | time | shown (H7) | 1200 s | ✅ **0.443** · $0.0183 | 2026-10-16__17-04-47 |
 | 4 | `harness0-time1200-attempt5` | time | hidden (H0 + cap) | 1200 s | ✅ **0.366** · $0.0190 | 2026-10-17__12-23-16 |
 | 5 | `harness7-time4800-attempt5` | time | shown (H7) | 4800 s | ⬜ |  |
 | 6 | `harness0-time4800-attempt5` | time | hidden (H0 + cap) | 4800 s | ⬜ |  |
 | 7 | `harness0-time2400-attempt5` | time | hidden (H0 + cap) | 2400 s | ✅ **0.459** · $0.0329 | 2026-10-10__10-56-12 |
-| 8 | `harness7-time1800-attempt5` | time | shown (H7) | 1800 s | ✅ **0.467** · $0.0263 | 2026-10-11__06-00-37 |
-| 9 | `harness0-time1800-attempt5` | time | hidden (H0 + cap) | 1800 s | ✅ **0.463** · $0.0265 | 2026-10-11__22-58-31 |
+| 8 | `harness7-time1800-attempt5` | time | shown (H7) | 1800 s | ✅ **0.489** · $0.0230 | 2026-10-23__09-25-02 |
+| 9 | `harness0-time1800-attempt5` | time | hidden (H0 + cap) | 1800 s | ✅ **0.451** · $0.0283 | 2026-10-24__11-36-12 |
 | 10 | `harness0-cost0.030-attempt5` | cost | hidden (H0 + cap) | $0.030 | ⬜ |  |
 | 11 | `harness8-cost0.0225-attempt5` | cost | shown (H8) | $0.0225 | ⬜ |  |
 | 12 | `harness0-cost0.0225-attempt5` | cost | hidden (H0 + cap) | $0.0225 | ⬜ |  |
@@ -160,9 +160,9 @@ Status as of 2026-10-21 10:52 (`python3 subset/tools/run_tracker.py` refreshes i
 | Model | Budget | Hidden: H0 + cap (model not told) | Shown: model told | Shown − hidden | H0 cut (simulated) |
 |---|---|---|---|---|---|
 | qwen38-flash-next | 1200 s | ✅ **0.366** · $0.0190 | ✅ **0.443** · $0.0183 | +0.077 | 0.360 |
-| qwen38-flash-next | 1800 s | ✅ **0.463** · $0.0265 | ✅ **0.467** · $0.0263 | +0.004 | 0.420 |
+| qwen38-flash-next | 1800 s | ✅ **0.451** · $0.0283 | ✅ **0.489** · $0.0230 | +0.038 | 0.420 |
 | qwen38-flash-next | 2400 s (current) | ✅ **0.459** · $0.0329 | ✅ **0.539** · $0.0316 | +0.080 | 0.430 |
-| qwen38-flash-next | 3600 s | ✅ **0.434** · $0.0542 | ✅ **0.571** · $0.0454 | +0.137 |  |
+| qwen38-flash-next | 3600 s | ✅ **0.461** · $0.0533 | ✅ **0.571** · $0.0454 | +0.110 |  |
 | qwen38-flash-next | 4800 s | ⬜ | ⬜ |  |  |
 | qwen36-35b-a3b | 1200 s | ⬜ | ⬜ |  | 0.145 |
 | qwen36-35b-a3b | 1800 s | ✅ **0.185** · $0.1194 | ✅ **0.218** · $0.1112 | +0.033 | 0.171 |

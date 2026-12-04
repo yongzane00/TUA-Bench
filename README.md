@@ -1,3 +1,17 @@
+> **About this fork.** This fork of [TUA-Bench](https://github.com/facebookresearch/TUA-Bench) adds the run configs
+> for the time-aware agent harness experiments, in [`subset/variants/`](subset/variants/). The agent code, results
+> and charts are in [yongzane00/harbor](https://github.com/yongzane00/harbor/tree/cost-aware-terminus-v0.6.3).
+> [`pyproject.toml`](pyproject.toml) installs Harbor from `../harbor`, so clone the two repos side by side:
+>
+> ```bash
+> git clone -b cost-aware-terminus-v0.6.3 https://github.com/yongzane00/harbor.git
+> git clone -b cost-aware-terminus https://github.com/yongzane00/TUA-Bench.git
+> ```
+>
+> The remaining setup and run steps are in the Harbor fork's
+> [Run it](https://github.com/yongzane00/harbor/tree/cost-aware-terminus-v0.6.3#run-it) section. The original TUA-Bench
+> README follows unchanged.
+
 [![TUA-Bench](docs/imgs/tua-banner.png)](https://tuabench.ai/)
 
 <div align="center">

@@ -3,3 +3,6 @@
 subset/** filter=redact
 .claude-visuals/** filter=redact
 pilot/** filter=redact
+CLAUDE.md filter=redact
+HANDOVER.md filter=redact
+.claude/** filter=redact

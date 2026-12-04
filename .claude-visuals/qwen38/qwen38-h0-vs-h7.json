@@ -3,86 +3,6 @@
   "attempts": [
    {
     "k": 1,
-    "acc": 0.4313172869886189,
-    "cost": 0.01031175595
-   },
-   {
-    "k": 2,
-    "acc": 0.4432988072818581,
-    "cost": 0.009721746
-   },
-   {
-    "k": 3,
-    "acc": 0.5187759176777761,
-    "cost": 0.01000865665
-   },
-   {
-    "k": 4,
-    "acc": 0.4302043114543115,
-    "cost": 0.00783170935
-   },
-   {
-    "k": 5,
-    "acc": 0.49383513386566463,
-    "cost": 0.00996317165
-   }
-  ],
-  "n_tasks": 40,
-  "n_trials": 200,
-  "all": {
-   "acc": 0.46348629145364584,
-   "cost": 0.00956740792
-  },
-  "pass_at_5": 0.6,
-  "solved_all_5": 0.25,
-  "model": "qwen38",
-  "harness": "H0-time1800",
-  "run": "/mnt/c/Users/<win-user>/Desktop/playground/TUA-Bench/jobs/qwen38-flash-next/harness0-time1800-attempt5/2026-10-11__22-58-31"
- },
- {
-  "attempts": [
-   {
-    "k": 1,
-    "acc": 0.502115598027127,
-    "cost": 0.0100051908
-   },
-   {
-    "k": 2,
-    "acc": 0.3438172869886189,
-    "cost": 0.0103521604
-   },
-   {
-    "k": 3,
-    "acc": 0.397865598027127,
-    "cost": 0.01052723445
-   },
-   {
-    "k": 4,
-    "acc": 0.535365598027127,
-    "cost": 0.00928057375
-   },
-   {
-    "k": 5,
-    "acc": 0.5563423645320197,
-    "cost": 0.00991219635
-   }
-  ],
-  "n_tasks": 40,
-  "n_trials": 200,
-  "all": {
-   "acc": 0.46710128912040394,
-   "cost": 0.01001547115
-  },
-  "pass_at_5": 0.65,
-  "solved_all_5": 0.225,
-  "model": "qwen38",
-  "harness": "H7-time1800",
-  "run": "/mnt/c/Users/<win-user>/Desktop/playground/TUA-Bench/jobs/qwen38-flash-next/harness7-time1800-attempt5/2026-10-11__06-00-37"
- },
- {
-  "attempts": [
-   {
-    "k": 1,
     "acc": 0.4432938314236384,
     "cost": 0.0132591879
    },
@@ -203,46 +123,6 @@
   "attempts": [
    {
     "k": 1,
-    "acc": 0.393209538702111,
-    "cost": 0.0170114728
-   },
-   {
-    "k": 2,
-    "acc": 0.4563303640588691,
-    "cost": 0.01630421405
-   },
-   {
-    "k": 3,
-    "acc": 0.41884203999379943,
-    "cost": 0.0165514467
-   },
-   {
-    "k": 4,
-    "acc": 0.41884203999379943,
-    "cost": 0.0159741498
-   },
-   {
-    "k": 5,
-    "acc": 0.48134203999379943,
-    "cost": 0.01560587435
-   }
-  ],
-  "n_tasks": 40,
-  "n_trials": 200,
-  "all": {
-   "acc": 0.4337132045484757,
-   "cost": 0.01628943154
-  },
-  "pass_at_5": 0.6,
-  "solved_all_5": 0.2,
-  "model": "qwen38",
-  "harness": "H0-time3600",
-  "run": "/mnt/c/Users/<win-user>/Desktop/playground/TUA-Bench/jobs/qwen38-flash-next/harness0-time3600-attempt5/2026-10-15__15-17-05"
- },
- {
-  "attempts": [
-   {
-    "k": 1,
     "acc": 0.4353420399937994,
     "cost": 0.00766309515
    },
@@ -358,5 +238,125 @@
   "model": "qwen38",
   "harness": "H0-time12000",
   "run": "/mnt/c/Users/<win-user>/Desktop/playground/TUA-Bench/jobs/qwen38-flash-next/harness0-time12000-attempt5/2026-10-18__08-46-55"
+ },
+ {
+  "attempts": [
+   {
+    "k": 1,
+    "acc": 0.5347352020043846,
+    "cost": 0.00891323885
+   },
+   {
+    "k": 2,
+    "acc": 0.5103420399937995,
+    "cost": 0.0087523703
+   },
+   {
+    "k": 3,
+    "acc": 0.447865598027127,
+    "cost": 0.0098000864
+   },
+   {
+    "k": 4,
+    "acc": 0.4353172869886189,
+    "cost": 0.0092323608
+   },
+   {
+    "k": 5,
+    "acc": 0.5188172869886188,
+    "cost": 0.0089124248
+   }
+  ],
+  "n_tasks": 40,
+  "n_trials": 200,
+  "all": {
+   "acc": 0.4894154828005098,
+   "cost": 0.00912209623
+  },
+  "pass_at_5": 0.7,
+  "solved_all_5": 0.275,
+  "model": "qwen38",
+  "harness": "H7-time1800",
+  "run": "/mnt/c/Users/<win-user>/Desktop/playground/TUA-Bench/jobs/qwen38-flash-next/harness7-time1800-attempt5/2026-10-23__09-25-02"
+ },
+ {
+  "attempts": [
+   {
+    "k": 1,
+    "acc": 0.44320428336079076,
+    "cost": 0.0110947268
+   },
+   {
+    "k": 2,
+    "acc": 0.44383513386566464,
+    "cost": 0.00970601635
+   },
+   {
+    "k": 3,
+    "acc": 0.48131728698861886,
+    "cost": 0.01143977775
+   },
+   {
+    "k": 4,
+    "acc": 0.48134203999379943,
+    "cost": 0.0085908974
+   },
+   {
+    "k": 5,
+    "acc": 0.4058701035569563,
+    "cost": 0.0104229218
+   }
+  ],
+  "n_tasks": 40,
+  "n_trials": 200,
+  "all": {
+   "acc": 0.451113769553166,
+   "cost": 0.01025086802
+  },
+  "pass_at_5": 0.65,
+  "solved_all_5": 0.175,
+  "model": "qwen38",
+  "harness": "H0-time1800",
+  "run": "/mnt/c/Users/<win-user>/Desktop/playground/TUA-Bench/jobs/qwen38-flash-next/harness0-time1800-attempt5/2026-10-24__11-36-12"
+ },
+ {
+  "attempts": [
+   {
+    "k": 1,
+    "acc": 0.48134203999379943,
+    "cost": 0.01839003875
+   },
+   {
+    "k": 2,
+    "acc": 0.3807988072818581,
+    "cost": 0.0162690806
+   },
+   {
+    "k": 3,
+    "acc": 0.45,
+    "cost": 0.01623768415
+   },
+   {
+    "k": 4,
+    "acc": 0.5430835990081474,
+    "cost": 0.0148952723
+   },
+   {
+    "k": 5,
+    "acc": 0.447865598027127,
+    "cost": 0.016724333049999998
+   }
+  ],
+  "n_tasks": 40,
+  "n_trials": 200,
+  "all": {
+   "acc": 0.4606180088621864,
+   "cost": 0.01650328177
+  },
+  "pass_at_5": 0.6,
+  "solved_all_5": 0.2,
+  "model": "qwen38",
+  "harness": "H0-time3600",
+  "run": "/mnt/c/Users/<win-user>/Desktop/playground/TUA-Bench/jobs/qwen38-flash-next/harness0-time3600-attempt5/2026-10-25__17-48-16"
  }
 ]

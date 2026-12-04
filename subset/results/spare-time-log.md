@@ -402,3 +402,118 @@ Solved and ended by t (t + 10 s, so a trial cut at the deadline counts at its bu
 5. This is the Design 1 branch "gain equals the stream-matched single": on this set a second stream is worth more as
    more time for one attempt than as a parallel attempt.
 
+
+## Batch 8a result (2026-11-30)
+
+Full report: `subset/results/spare-time-reports/batch8a-snapshots.md`. Runs 11:25 to 19:01, grading to 19:37; 120
+trials, 0 errors; 206 snapshots, 0 failed to apply.
+
+| Arm | V(300) | V(600) | V(900) | V(1200) | AUC |
+|---|---|---|---|---|---|
+| single-snap | 31 | 38 | 40 | 41 | 37.5 |
+| hidden-snap | 36 | 39 | 41 | 45 | 40.2 |
+
+- Frozen verdict: V(600) = 38, so no pacing in the work; 8b skipped. Hidden - single AUC +2.7 (-2.3 to +8.2).
+- At 300 s, 24 of 60 trials per arm run with a correct fix on disk; only 7 (single) have declared "done". They run a
+  median of about 300 s more; 0 regressions. Batch 7's pacing is in the declaration, not in the fix.
+- single-snap 41 vs batch 7 single1200 48 (same settings): run-to-run noise at the edge of +-6.
+- 3 of 206 snapshots started 105 to 162 s late, during long `runtests.py` runs; one delivery 25.8 s late. Sent to an
+  Opus agent for the root cause.
+- Next: Fable design 3 from this data (detect "fix exists" without the hidden tests; give the freed time to trials
+  with no fix yet).
+
+## Design 3 (Fable, 2026-11-30): H16 "Settle"
+
+The harness checks the repo between turns. When the source diff is non-empty and unchanged for at least Δ s and k
+turns ("settled"), it stops the trial and delivers that diff. Trials not settled at 1200 s get one extension of E s
+(H15 notice), with E set so that total stream-seconds match the control. The model sees nothing new.
+
+| Arm | Config |
+|---|---|
+| C | H7 1200 s, snapshots between turns (measurement only) |
+| T | C + settle stop + extension E |
+
+- Primary: delivered AUC, D(t) = solved and ended by t, mean over 300/600/900/1200 s, T - C. Fable's guess: +6 to +9
+  of 60 (noise about +-3). Co-primary: solved at the end, T - C (noise about +-6).
+- Offline check first (8a and batch 7 trajectories): precision of the settle rule, losses, banked seconds, E. Do not
+  run if precision is below 0.85 or losses are above 3 of 60.
+- Novelty: Termination Lag (arXiv 2611.14960, 2026-11-11) already measures "solved early, stopped late" in steps (no
+  wall clock, no intervention). EET (2601.05777), StopLoss and BAGEN stop runs with learned signals, mostly on predicted
+  failures. Settle is training-free, test-free, stops predicted successes under a wall-clock deadline, and reuses the
+  time. The gap alone is not new; the intervention is.
+- Branches: low precision -> add an own-test condition, or a short second attempt with diff agreement; end-point loss
+  -> a settle notice instead of a hard stop; settle fires late -> cap repeated test runs; extension adds nothing ->
+  give banked time to restarts of empty-diff trials, or move to TUA.
+
+## Settle offline result and Design 4 (2026-11-30)
+
+- Offline check of H16 Settle (`spare-time-reports/settle-offline.md`): D120 k1 gives delivered AUC +8.8 (+5.2 to
+  +12.5) and +8.0 (+4.2 to +12.0) of 60, end -1 (-3 to 0) per arm, losses 1 of 60 per arm. No-go as a "more solves"
+  design: the ceiling for any reuse of the saved time is 9 and 5 of 60.
+- Fable Design 4: one H7 arm (1200 s) on the 59 fresh Django tasks x 2 rounds, with per-turn snapshots; the Settle
+  arm is simulated exactly from the same trials (the model sees nothing new). Primaries: losses at most 4 of 118,
+  delivered AUC lower bound above 0, stream-seconds T at most 0.80 x C. Room test for Design 5 (retry with a different
+  strategy on stuck trials): unsettled-unsolved at least 24 of 118 and mixed tasks at least 8 of 59.
+- Fable's view: the honest paper today is "anytime delivery at lower cost, and why spare time has nowhere to go";
+  a "more solves" result needs a task set with room, which batch 9 measures.
+- Claude's decision: spend the fresh set on Design 4 (confirmation is what it was kept for); size fixed at 2 rounds,
+  no optional third round. Build and launch sent to an Opus agent.
+
+## Batch 9 result (2026-12-01)
+
+Full report: `subset/results/spare-time-reports/batch9-settle-fresh.md`. 118 trials on the 59 fresh Django tasks, 0
+errors, no host out-of-memory stall; chain ended 05:43.
+
+- Frozen verdict: **Settle confirmed.** Losses 2 of 118 (both django-14493); delivered AUC T - C +23.8 (+17.8 to
+  +29.8) of 118 (+12.1 per 60); stream-seconds T / C 0.63. Solved at the end 93 vs 94.
+- Room test failed (unsettled-unsolved 11 of 118, needed 24): Design 5 not run. 13 of 24 unsolved are wrong dones.
+- Next: Fable Design 6 (generality: other agent-model pairs, a second benchmark, one live Settle arm).
+
+## Design 6 (Fable, 2026-12-01): generality of Settle
+
+| Run | Setup | Frozen pass rule (short) |
+|---|---|---|
+| A, batch 10 | terminus-2 + qwen3.8, 20 dev tasks, live settle stop, 40 trials | solved within +-5 of the simulated T; P95 stop lateness 5 s or less |
+| B, batch 11 | Claude Code + qwen3.8 through the proxy, 59 fresh tasks, 118 trials, T simulated | losses 4 or fewer; AUC lower bound above 0; stream-seconds 0.80 or less |
+| C1, C2 | TUA, state hash of the H5 snapshot as the signal; measure first, then live | see Fable's plan |
+| D | terminus-2 + qwen3.6, 33 undrawn Django tasks | as B, scaled |
+| E | Terminal-Bench 2 (optional) | as B |
+
+- Fable: a pass on A and B plus one of C2 or D supports "a training-free, test-free stop on state stability, across
+  3 agent-model pairs and 2 benchmarks, at about 0.65 of the server time and no loss of solves".
+- Wrong dones (13 of 24 unsolved in batch 9) are left as the ceiling: without a verifier, the saved time cannot fix
+  them (batch 7: no race rescued a wrong done).
+- Claude's decisions: A and B now (built and launched by an Opus agent); C1 before D.
+
+## Batch 10 result (2026-12-01)
+
+Report: `spare-time-reports/batch10-settle-live.md`. 40 trials, 0 errors, no out-of-memory stall.
+- Frozen verdict: **live Settle behaves as simulated.** Solved 29 of 40 (predicted 26.7); settled-pass 28 of 32; P95
+  stop lateness 0.2 s; 0 processes left. Live - 8a simulated AUC +0.3 (-3.1 to +3.8) per 40.
+
+## Batch 11 result (2026-12-01): Settle transfers to Claude Code
+
+Frozen rule: all 4 primaries pass. Losses 1 of 118; delivered AUC T - C +17.5 (+12.5 to +22.8) of 118; stream-seconds
+T / C 0.78; settled-pass given solved 83 of 84. Solved 101 vs 101. D(600) C 20, T 43. Saving smaller than terminus-2
+(0.63). 18 of 118 trials ran during host out-of-memory stalls (flagged, kept). Room test 12 of 118: no Design 5.
+Report: `spare-time-reports/batch11-settle-claude-code.md`. Batch 12 (TUA, C1) started its quiet gate at 18:59.
+
+## Batch 12 result (2026-12-02): Settle does not carry over to TUA desktop tasks
+
+Frozen rule: all 4 rules fail (fired 23 of 80; known 5 of 23; settle state = final given solved 3 of 6; unknowns 18 of
+80). C2 not run. 12 of 80 trials failed at the Docker build (Ubuntu package servers not reachable; the apt mirror setting does not apply to builds); the verdict holds on
+the 68 valid trials. The state changed again after the settle point in 18 of 23 fired trials; solved trials end at a
+median of 444 s; 14 of 68 valid trials ran to 2400 s, none solved. Settle is scoped to coding agents (diff deliverable).
+Report: `spare-time-reports/batch12-settle-tua.md`. Next: D (terminus-2 + qwen3.6, 33 undrawn Django tasks).
+
+## Batch 13 queued (2026-12-02): Design 6 run D, Settle with terminus-2 + qwen3.6
+
+- Frozen in `analysis-plan.md` ("Batch 13", TUA-Bench `7e4dc56`) before any trial: batch 9's arm with qwen3.6
+  (output cap 32768 tokens) on the 33 undrawn fresh-pool Django tasks (pool 93 minus the seed-20261127 draw of 60;
+  oracle 66 of 66 scored 1, nop 33 of 33 scored 0, none excluded), 2 rounds x 33 = 66 trials, 4 at once; batch 11's
+  four primaries, losses at most 2 of 66. Self-test against a mock server (not counted): snapshots written, all 4
+  requests with `max_tokens: 32768`. Django images need no apt at build; the agent's tmux install used the aarnet
+  mirror without error (batch 12's build failures came from TUA Dockerfiles reaching archive.ubuntu.com directly).
+- Tmux `d13` (`~/work/batch13.sh`): quiet gate, 2 rounds, grading, report to `~/work/batch13-report.md`, final line
+  "BATCH 13 CHAIN DONE" in `~/work/d13.log`. At 03:59 the qwen3.6 server did not answer (connection refused); the gate
+  waits for it. Expected: about 5 to 6 h after the server returns.

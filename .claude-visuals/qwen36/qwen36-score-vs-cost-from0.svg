@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 606" width="900" height="606" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+<style>
+:root{--bg:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#6f6e69;--grid:#e1e0d9;--axis:#c3c2b7;--ring:rgba(11,11,11,.10);--h0:#52514e;--h7:#eda100}
+@media (prefers-color-scheme: dark){:root{--bg:#1a1a19;--ink:#ffffff;--ink2:#c3c2b7;--muted:#a3a29b;--grid:#2c2c2a;--axis:#383835;--ring:rgba(255,255,255,.10);--h0:#c3c2b7;--h7:#c98500}}
+.t1{fill:var(--ink)}.t2{fill:var(--ink2)}.tm{fill:var(--muted)}.hidden{stroke:var(--h0);fill:var(--h0)}.shown{stroke:var(--h7);fill:var(--h7)}.line{fill:none;stroke-width:2.5}.mark{stroke:var(--bg);stroke-width:2}
+</style>
+<rect width="900" height="606" style="fill:var(--bg)"/>
+<text x="28" y="38" class="t1" font-size="22" font-weight="600">Mean reward vs total cost — Qwen3.6-35B-A3B</text>
+<text x="28" y="62" class="t2" font-size="13">one point per run of 200 trials (40 tasks × 5) · label = time budget · mean reward · cost (harbor <tspan font-family="ui-monospace, Consolas, monospace">cost_usd</tspan> summed over the run, no cache discount)</text>
+<line x1="28" x2="56" y1="92" y2="92" class="line shown"/><circle cx="42" cy="92" r="6" class="mark shown"/><text x="66" y="97" class="t2" font-size="15">H7 · time-aware-v0.6.3-terminus-2</text>
+<line x1="347" x2="375" y1="92" y2="92" class="line hidden"/><circle cx="361" cy="92" r="6" class="mark hidden"/><text x="385" y="97" class="t2" font-size="15">H0 · base-v0.6.3-terminus-2 (same stop)</text>
+<line x1="86" x2="864" y1="506.0" y2="506.0" style="stroke:var(--grid)"/><text x="76" y="511.0" class="tm" font-size="16" text-anchor="end">0.0</text>
+<line x1="86" x2="864" y1="442.7" y2="442.7" style="stroke:var(--grid)"/><text x="76" y="447.7" class="tm" font-size="16" text-anchor="end">0.1</text>
+<line x1="86" x2="864" y1="379.3" y2="379.3" style="stroke:var(--grid)"/><text x="76" y="384.3" class="tm" font-size="16" text-anchor="end">0.2</text>
+<line x1="86" x2="864" y1="316.0" y2="316.0" style="stroke:var(--grid)"/><text x="76" y="321.0" class="tm" font-size="16" text-anchor="end">0.3</text>
+<line x1="86" x2="864" y1="252.7" y2="252.7" style="stroke:var(--grid)"/><text x="76" y="257.7" class="tm" font-size="16" text-anchor="end">0.4</text>
+<line x1="86" x2="864" y1="189.3" y2="189.3" style="stroke:var(--grid)"/><text x="76" y="194.3" class="tm" font-size="16" text-anchor="end">0.5</text>
+<line x1="86" x2="864" y1="126.0" y2="126.0" style="stroke:var(--grid)"/><text x="76" y="131.0" class="tm" font-size="16" text-anchor="end">0.6</text>
+<line x1="174.6" x2="174.6" y1="126" y2="506" style="stroke:var(--grid)"/><text x="174.6" y="530" class="tm" font-size="16" text-anchor="middle">$7</text>
+<line x1="285.5" x2="285.5" y1="126" y2="506" style="stroke:var(--grid)"/><text x="285.5" y="530" class="tm" font-size="16" text-anchor="middle">$10</text>
+<line x1="411.7" x2="411.7" y1="126" y2="506" style="stroke:var(--grid)"/><text x="411.7" y="530" class="tm" font-size="16" text-anchor="middle">$15</text>
+<line x1="501.1" x2="501.1" y1="126" y2="506" style="stroke:var(--grid)"/><text x="501.1" y="530" class="tm" font-size="16" text-anchor="middle">$20</text>
+<line x1="627.3" x2="627.3" y1="126" y2="506" style="stroke:var(--grid)"/><text x="627.3" y="530" class="tm" font-size="16" text-anchor="middle">$30</text>
+<line x1="716.8" x2="716.8" y1="126" y2="506" style="stroke:var(--grid)"/><text x="716.8" y="530" class="tm" font-size="16" text-anchor="middle">$40</text>
+<line x1="786.2" x2="786.2" y1="126" y2="506" style="stroke:var(--grid)"/><text x="786.2" y="530" class="tm" font-size="16" text-anchor="middle">$50</text>
+<line x1="86" x2="864" y1="506" y2="506" style="stroke:var(--axis)"/><text x="475.0" y="568" class="tm" font-size="17" text-anchor="middle">Total cost_usd for the run (log scale)</text>
+<text x="28" y="594" class="tm" font-size="12">Mean reward = harbor Mean, partial credit included. Up and to the left is better. Hover a point for its numbers.</text>
+<text x="24" y="316.0" class="tm" font-size="17" text-anchor="middle" transform="rotate(-90 24 316.0)">Mean reward</text>
+<path class="line hidden" d="M210.6,406.2 L556.2,388.7 L614.3,379.5 L740.2,387.5 L794.6,376.9"/>
+<path class="line shown" d="M155.4,399.5 L534.3,367.9 L647.2,362.0 L729.1,374.4 L761.6,367.8"/>
+<circle cx="210.6" cy="406.2" r="7" class="mark hidden"><title>hidden 600 s: score 0.158 · 26 of 200 solved · total cost_usd $7.86 ($0.0393 per trial)</title></circle>
+<circle cx="556.2" cy="388.7" r="7" class="mark hidden"><title>hidden 1800 s: score 0.185 · 28 of 200 solved · total cost_usd $23.87 ($0.1194 per trial)</title></circle>
+<circle cx="614.3" cy="379.5" r="7" class="mark hidden"><title>hidden 2400 s: score 0.200 · 30 of 200 solved · total cost_usd $28.78 ($0.1439 per trial)</title></circle>
+<circle cx="740.2" cy="387.5" r="7" class="mark hidden"><title>hidden 3600 s: score 0.187 · 28 of 200 solved · total cost_usd $43.13 ($0.2156 per trial)</title></circle>
+<circle cx="794.6" cy="376.9" r="7" class="mark hidden"><title>hidden 4800 s: score 0.204 · 29 of 200 solved · total cost_usd $51.37 ($0.2569 per trial)</title></circle>
+<circle cx="155.4" cy="399.5" r="7" class="mark shown"><title>shown 600 s: score 0.168 · 28 of 200 solved · total cost_usd $6.58 ($0.0329 per trial)</title></circle>
+<circle cx="534.3" cy="367.9" r="7" class="mark shown"><title>shown 1800 s: score 0.218 · 34 of 200 solved · total cost_usd $22.25 ($0.1112 per trial)</title></circle>
+<circle cx="647.2" cy="362.0" r="7" class="mark shown"><title>shown 2400 s: score 0.227 · 36 of 200 solved · total cost_usd $31.99 ($0.1599 per trial)</title></circle>
+<circle cx="729.1" cy="374.4" r="7" class="mark shown"><title>shown 3600 s: score 0.208 · 31 of 200 solved · total cost_usd $41.61 ($0.2081 per trial)</title></circle>
+<circle cx="761.6" cy="367.8" r="7" class="mark shown"><title>shown 4800 s: score 0.218 · 32 of 200 solved · total cost_usd $46.20 ($0.2310 per trial)</title></circle>
+<text x="210.6" y="429.2" class="t2" font-size="13" text-anchor="middle">600 s · 0.158 · $7.86</text>
+<text x="484.6" y="411.7" class="t2" font-size="13" text-anchor="middle">1800 s · 0.185 · $23.87</text>
+<line x1="614.3" y1="388.5" x2="614.3" y2="427.7" style="stroke:var(--muted);stroke-width:1"/>
+<text x="614.3" y="440.5" class="t2" font-size="13" text-anchor="middle">2400 s · 0.200 · $28.78</text>
+<line x1="739.8" y1="396.5" x2="737.2" y2="454.8" style="stroke:var(--muted);stroke-width:1"/>
+<text x="668.6" y="467.5" class="t2" font-size="13" text-anchor="middle">3600 s · 0.187 · $43.13</text>
+<line x1="794.6" y1="385.9" x2="794.6" y2="482.2" style="stroke:var(--muted);stroke-width:1"/>
+<text x="794.6" y="494.9" class="t2" font-size="13" text-anchor="middle">4800 s · 0.204 · $51.37</text>
+<text x="155.4" y="385.5" class="t2" font-size="13" text-anchor="middle">600 s · 0.168 · $6.58</text>
+<text x="462.7" y="353.9" class="t2" font-size="13" text-anchor="middle">1800 s · 0.218 · $22.25</text>
+<text x="647.2" y="348.0" class="t2" font-size="13" text-anchor="middle">2400 s · 0.227 · $31.99</text>
+<line x1="728.5" y1="365.4" x2="726.1" y2="327.4" style="stroke:var(--muted);stroke-width:1"/>
+<text x="657.4" y="322.4" class="t2" font-size="13" text-anchor="middle">3600 s · 0.208 · $41.61</text>
+<line x1="761.6" y1="358.8" x2="761.6" y2="301.8" style="stroke:var(--muted);stroke-width:1"/>
+<text x="761.6" y="296.8" class="t2" font-size="13" text-anchor="middle">4800 s · 0.218 · $46.20</text>
+</svg>

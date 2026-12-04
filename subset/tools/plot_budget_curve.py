@@ -101,18 +101,38 @@ def svg(data):
         if pi == 0:
             cy = mt + PH / 2
             o.append(f'<text x="18" y="{cy}" class="tm" font-size="12" text-anchor="middle" transform="rotate(-90 18 {cy})">Score (harbor Mean)</text>')
+        xy = {arm: [(X(b), Y(v["acc"])) for b, v in sorted((b, v) for (a2, b), v in pts.items() if a2 == arm)] for arm in ("hidden", "shown")}
+        on_line = [(x1 + (x2 - x1) * t / 200, y1 + (y2 - y1) * t / 200)  # points along both lines
+                   for p in xy.values() for (x1, y1), (x2, y2) in zip(p, p[1:]) for t in range(201)]
+        marks = [m for p in xy.values() for m in p]
+        hits = lambda bx, pad: any(bx[0] - pad < x < bx[2] + pad and bx[1] - pad < y < bx[3] + pad for x, y in on_line)
+        near_mark = lambda bx, d: any(math.hypot(max(bx[0] - x, 0, x - bx[2]), max(bx[1] - y, 0, y - bx[3])) < d for x, y in marks)
+        gap_boxes = []
         for b in sorted({b for (_, b) in pts}):  # gap labels where both arms exist
             if ("shown", b) in pts and ("hidden", b) in pts:
                 s, h = pts[("shown", b)], pts[("hidden", b)]
                 g = s["gap"]
                 ys, yh = Y(s["acc"]), Y(h["acc"])
-                # label between the two points, or under the lower point's value when they sit too close together
-                gy = (ys + yh) / 2 + 4 if abs(yh - ys) >= 34 else max(ys, yh) + 32
+                # right of the dashed link, at the height nearest the middle of the pair that no line crosses; if none,
+                # the middle (pair far apart) or under the lower point's value (pair close together)
+                w, gx, mid = 6.3 * len(f"{g[0]:+.3f}"), X(b) + 8, (ys + yh) / 2 + 4
+                box = lambda by: (gx, by - 8.5, gx + w, by + 0.5)
+                spots = sorted(range(int(min(ys, yh)) + 4, int(max(ys, yh)) + 5), key=lambda by: abs(by - mid))
+                gy = next((by for by in spots if not hits(box(by), 1.5) and not near_mark(box(by), 8)), None)
+                anchor = "start"
+                if gy is None and abs(yh - ys) >= 34:
+                    gy = mid
+                elif gy is None:
+                    gx, gy, anchor = X(b), max(ys, yh) + 32, "middle"
+                gap_boxes.append(box(gy) if anchor == "start" else (gx - w / 2, gy - 8.5, gx + w / 2, gy + 0.5))
                 o.append(f'<line x1="{X(b):.1f}" x2="{X(b):.1f}" y1="{ys:.1f}" y2="{yh:.1f}" style="stroke:var(--muted);stroke-dasharray:2 3"/>'
-                         f'<text x="{X(b) + (7 if abs(yh - ys) >= 34 else 0):.1f}" y="{gy:.1f}" class="t1" font-size="11.5" '
-                         f'text-anchor="{"start" if abs(yh - ys) >= 34 else "middle"}" '
+                         f'<text x="{gx:.1f}" y="{gy:.1f}" class="t1" font-size="11.5" text-anchor="{anchor}" '
                          f'font-weight="{700 if g[3] < .05 else 400}">{g[0]:+.3f}<title>shown − hidden at {b} s: {g[0]:+.3f} '
                          f'(95% CI {g[1]:+.3f} to {g[2]:+.3f}), P(≤0) {g[3]:.3f}</title></text>')
+        vw, vdy = 5.9 * 5, {"hidden": 17, "shown": -10}  # value label width, default baseline offset
+        vbox = lambda x, y, dx, dy: (x + dx - vw / 2, y + dy - 8, x + dx + vw / 2, y + dy + 0.5)
+        sep = lambda p, q, pad: p[2] + pad < q[0] or p[0] - pad > q[2] or p[3] + pad < q[1] or p[1] - pad > q[3]
+        vdefault = {(a2, b): vbox(X(b), Y(v["acc"]), 0, vdy[a2]) for (a2, b), v in pts.items()}
         for arm in ("hidden", "shown"):
             seq = sorted((b, v) for (a2, b), v in pts.items() if a2 == arm)
             if len(seq) > 1:
@@ -125,7 +145,14 @@ def svg(data):
                     o.append(f'<path d="M{x:.1f},{y - 6.5:.1f} L{x + 6.5:.1f},{y:.1f} L{x:.1f},{y + 6.5:.1f} L{x - 6.5:.1f},{y:.1f} Z" class="mark {arm}">{tip}</path>')
                 else:
                     o.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" class="mark {arm}">{tip}</circle>')
-                o.append(f'<text x="{x:.1f}" y="{y + (17 if arm == "hidden" else -10):.1f}" class="t2" font-size="10.5" text-anchor="middle">{v["acc"]:.3f}</text>')
+                # value above (shown) or below (hidden) the point; when a gap label sits close by, further out to one side
+                # or straight out, clear of lines, points and the other values
+                d = 1 if arm == "hidden" else -1
+                spots = [(0, vdy[arm]), (vw / 2 + 4, vdy[arm] + 9 * d), (-vw / 2 - 4, vdy[arm] + 9 * d), (0, vdy[arm] + 13 * d)]
+                ok = lambda bx, first: all(sep(bx, gb, 5) for gb in gap_boxes) and (first or (
+                    not hits(bx, 2) and not near_mark(bx, 8) and all(sep(bx, ob, 4) for k, ob in vdefault.items() if k != (arm, b))))
+                vx, vy = next((s for i, s in enumerate(spots) if ok(vbox(x, y, *s), i == 0)), spots[0])
+                o.append(f'<text x="{x + vx:.1f}" y="{y + vy:.1f}" class="t2" font-size="10.5" text-anchor="middle">{v["acc"]:.3f}</text>')
     o.append(f'<text x="32" y="{Ht - 28}" class="tm" font-size="10.5">2400 s ends with harbor\'s hard kill (the official limit); the other budgets with the harness '
              'soft stop, which lets the turn under way finish.</text>')
     o.append(f'<text x="32" y="{Ht - 12}" class="tm" font-size="10.5">Hard-stop-equivalent scores: subset/results/qwen38-h0-vs-h7.md. '
